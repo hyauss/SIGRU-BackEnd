@@ -1,0 +1,128 @@
+package br.mackenzie.it.smarcities.ambulancemonitor.service;
+
+import java.util.List;
+import java.util.Scanner;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.VictimRepository;
+
+
+
+@Service
+public class AmbulanceService {
+    Scanner input = new Scanner(System.in);
+    
+    @Autowired
+    private VictimService victimService;
+
+    @Autowired
+    private SocorristaService socorristaService;
+    
+    @Autowired
+    private AmbulanceRepository ambulanceRepository;
+    
+    @Autowired
+    private SocorristaRepository socorristaRepository;
+
+    @Autowired
+    private VictimRepository victimRepository;
+
+    public AmbulanceService(){
+    }
+
+    //Isso é um add no BD
+    public Ambulance save(Ambulance ambulance){
+        Socorrista socorrista = socorristaService.getSocorristaByRG(ambulance.getRgSocorista());
+        if(socorrista!=null){
+            return ambulanceRepository.save(ambulance);
+        }else{
+            return null;
+        }
+    }
+
+    public Ambulance getAmbulanceByPlaca(String placa){
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+        if(ambulance !=null){
+            return ambulance;
+        }
+        return null;
+    }
+    
+    public Ambulance getAmbulanceById(String id){
+        Ambulance ambulance = ambulanceRepository.findByid(id);
+        if(ambulance !=null){
+            return ambulance;
+        }
+        return null;
+    }
+
+    public List getAllAmbulances(){
+        return this.ambulanceRepository.findAll();
+    }
+
+    public boolean hasEmergency(String placa){
+        if (emergencyPriority(placa)==1){
+            return true;
+        }
+        return false;
+        }
+
+
+    public int emergencyPriority(String placa) {
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+        if(ambulance==null){
+            return -89;
+        }
+        int alarmes = victimService.verifyConditions(placa);
+        if (alarmes>=1){
+                ambulance.setSituacaoEmergencia(1);
+                return ambulance.getSituacaoEmergencia();
+            }else{
+                ambulance.setSituacaoEmergencia(0);
+                return ambulance.getSituacaoEmergencia();
+            }
+    }
+    
+    //Recebe lat e long de um ponto e devolve baseado na posição da ambulancia a distância.
+
+    public double howFar(String placa, double latLocal,double longLocal){
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+        if(ambulance==null){
+            return -89;
+        }
+        double raioTerra = 6371.01;
+        double latAmbulance= Math.toRadians(ambulance.getLatitude());
+        double longAmbulance = Math.toRadians(ambulance.getLongitude());
+        latLocal = Math.toRadians(latLocal);
+        longLocal = Math.toRadians(longLocal);
+        double deltaLat = latLocal - latAmbulance;
+        double deltaLon = longLocal - longAmbulance;
+        double a = Math.pow(Math.sin(deltaLat / 2), 2)
+                + Math.cos(latAmbulance) * Math.cos(latLocal) * Math.pow(Math.sin(deltaLon / 2), 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return raioTerra * c;
+    }
+    
+    public Boolean isReady(String placa){
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+        if(ambulance !=null){
+            //Estudar melhor o hardware
+            return true;
+        }
+        return false;
+    }
+
+    
+    public boolean openToCall(String placa){
+        if(hasEmergency(placa)==true || isReady(placa) == false){
+            return false;
+        }
+        return true;
+    }
+}

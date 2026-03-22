@@ -18,6 +18,10 @@ public class Victim {
     private int alarmeFrequenciaRespiratoria;
     private int alarmeSaturacaoOxigenio;
     private int estado;
+    private boolean consciente;
+    private boolean respirando;
+    private boolean sangramento;
+    private boolean grave;
     @Id
     public String id;
     
@@ -94,10 +98,36 @@ public class Victim {
         this.estado = estado;
     }
 
-    //Construtores
+    public boolean isConsciente() {
+        return consciente;
+    }
+    public void setConsciente(boolean consciente) {
+        this.consciente = consciente;
+    }
+    public boolean isRespirando() {
+        return respirando;
+    }
+    public void setRespirando(boolean respirando) {
+        this.respirando = respirando;
+    }
+    public boolean isSangramento() {
+        return sangramento;
+    }
+    public void setSangramento(boolean sangramento) {
+        this.sangramento = sangramento;
+    }
+    public boolean isGrave() {
+        return grave;
+    }
+    public void setGrave(boolean grave) {
+        this.grave = grave;
+    }
+
+     //Construtores
 
     public Victim(String rG, String nome, int idade, String sexo, String tipoSanguineo, int alarmeFrequenciaCardiaca,
-            int alarmePressaoArterial, int alarmeFrequenciaRespiratoria, int alarmeSaturacaoOxigenio, int estado) {
+            int alarmePressaoArterial, int alarmeFrequenciaRespiratoria, int alarmeSaturacaoOxigenio, int estado,
+            boolean consciente, boolean respirando, boolean sangramento, boolean grave, String id) {
         RG = rG;
         this.nome = nome;
         this.idade = idade;
@@ -108,6 +138,11 @@ public class Victim {
         this.alarmeFrequenciaRespiratoria = alarmeFrequenciaRespiratoria;
         this.alarmeSaturacaoOxigenio = alarmeSaturacaoOxigenio;
         this.estado = estado;
+        this.consciente = consciente;
+        this.respirando = respirando;
+        this.sangramento = sangramento;
+        this.grave = grave;
+        this.id = id;
     }
 
     public Victim(){
@@ -121,6 +156,9 @@ public class Victim {
         alarmeFrequenciaRespiratoria=-99;
         alarmeSaturacaoOxigenio=-99;
         estado=-99;
+        consciente = false;
+        respirando = false;
+        sangramento = false;
+        grave = false;
     }
-
 }

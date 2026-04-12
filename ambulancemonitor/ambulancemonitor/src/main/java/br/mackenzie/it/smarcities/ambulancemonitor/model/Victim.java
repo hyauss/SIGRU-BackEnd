@@ -23,7 +23,7 @@ public class Victim {
     private boolean sangramento;
     private boolean grave;
     @Id
-    public String id;
+    private String id;
     
     //Getters e Setters
     

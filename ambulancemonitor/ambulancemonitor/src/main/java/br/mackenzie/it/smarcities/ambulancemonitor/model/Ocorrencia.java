@@ -19,7 +19,7 @@ public class Ocorrencia {
     private TipoOcorrencia tipo;
 
     private Localizacao localizacao;
-    private Solicitante solicitante;
+    private Solicitante solicitanteId;
 
     private List<Victim> vitimas;
 

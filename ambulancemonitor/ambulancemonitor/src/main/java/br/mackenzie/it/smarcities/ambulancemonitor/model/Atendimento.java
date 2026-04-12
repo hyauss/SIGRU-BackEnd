@@ -17,13 +17,19 @@ public class Atendimento {
     @Indexed
     private String ocorrenciaId;
 
-    private StatusOcorrencia status;
+    @Indexed
+    private String regulacaoMedicaId;
+    
+    @Indexed
+    private String tarmId;
+    
+    @Indexed
+    private String despachoId;
 
+    private StatusOcorrencia status;
     private LocalDateTime inicio;
     private LocalDateTime fim;
-    private String tarmId;
-    private RegulacaoMedica regulacaoMedica;
-    private Despacho despacho;
+    
 
     // getters e setters
 }

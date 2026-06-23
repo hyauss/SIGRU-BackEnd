@@ -38,7 +38,7 @@ public class AmbulanceService {
 
     //Isso é um add no BD
     public Ambulance save(Ambulance ambulance){
-        Socorrista socorrista = socorristaService.getSocorristaByRG(ambulance.getRgSocorista());
+        Socorrista socorrista = socorristaService.getSocorristaByCPF(ambulance.getCPFSocorista());
         if(socorrista!=null){
             return ambulanceRepository.save(ambulance);
         }else{

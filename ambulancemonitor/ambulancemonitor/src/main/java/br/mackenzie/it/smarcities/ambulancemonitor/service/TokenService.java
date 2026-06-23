@@ -1,0 +1,57 @@
+package br.mackenzie.it.smarcities.ambulancemonitor.service;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.exceptions.JWTVerificationException;
+
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
+
+@Service
+public class TokenService {
+
+    @Value("${jwt.secret}")
+    private String secret;
+
+    @Value("${jwt.expiration-hours:2}")
+    private long expirationHours;
+
+    // =========================
+    // GERAR TOKEN
+    // =========================
+    public String gerarToken(Socorrista socorrista) {
+
+        Algorithm algorithm = Algorithm.HMAC256(secret);
+
+        return JWT.create()
+                .withIssuer("br.mackenzie.it.smarcities.ambulancemonitor")
+                .withSubject(socorrista.getCPF())
+                .withClaim("id", socorrista.getId())
+                .withExpiresAt(
+                        Instant.now().plus(expirationHours, ChronoUnit.HOURS))
+                .sign(algorithm);
+    }
+
+    // =========================
+    // VALIDAR TOKEN
+    // =========================
+    public String validarToken(String token) {
+
+        try {
+            Algorithm algorithm = Algorithm.HMAC256(secret);
+
+            return JWT.require(algorithm)
+                    .withIssuer("br.mackenzie.it.smarcities.ambulancemonitor")
+                    .build()
+                    .verify(token)
+                    .getSubject();
+        } catch (JWTVerificationException e) {
+            return null;
+        }
+    }
+}

@@ -23,8 +23,8 @@ public class SocorristaService {
         return this.socorristaRepository.save(socorrista);
     }
 
-    public Socorrista getSocorristaByRG(String RG){
-        Socorrista socorrista = socorristaRepository.findByrg(RG);
+    public Socorrista getSocorristaByCPF(String CPF){
+        Socorrista socorrista = socorristaRepository.findByCPF(CPF).orElse(null);
         if(socorrista != null){
             return socorrista;
         }

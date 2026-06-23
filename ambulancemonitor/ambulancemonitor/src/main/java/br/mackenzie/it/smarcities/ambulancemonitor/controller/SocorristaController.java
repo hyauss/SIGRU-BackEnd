@@ -19,9 +19,9 @@ public class SocorristaController {
     @Autowired
     private SocorristaService socorristaService;
 
-    @GetMapping("/socorrista/byRG/{RG}")
-    public Socorrista getSocorristaByRG(@PathVariable String RG){
-        return this.socorristaService.getSocorristaByRG(RG);
+    @GetMapping("/socorrista/byCPF/{CPF}")
+    public Socorrista getSocorristaByRG(@PathVariable String CPF){
+        return this.socorristaService.getSocorristaByCPF(CPF);
     }
 
     @GetMapping("/socorrista/byId/{id}")

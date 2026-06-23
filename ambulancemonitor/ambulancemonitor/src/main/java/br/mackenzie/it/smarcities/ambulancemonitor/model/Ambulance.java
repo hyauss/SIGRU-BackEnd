@@ -35,7 +35,7 @@ public class Ambulance {
     private Double latitude;
     private Double longitude;
     private Integer situacaoEmergencia;
-    private String rgSocorista;
+    private String CPFSocorista;
     private String idVitima;
     private LocalDateTime dataHora;
     private TipoAmbulancia tipo;
@@ -206,12 +206,12 @@ public class Ambulance {
         this.situacaoEmergencia = situacaoEmergencia;
     }
 
-    public String getRgSocorista() {
-        return rgSocorista;
+    public String getCPFSocorista() {
+        return CPFSocorista;
     }
 
-    public void setRgSocorista(String rgSocorista) {
-        this.rgSocorista = rgSocorista;
+    public void setCPFSocorista(String CPFSocorista) {
+        this.CPFSocorista = CPFSocorista;
     }
 
     public String getIdVitima() {
@@ -260,7 +260,7 @@ public class Ambulance {
             Integer temperaturaLiqArrefecimento, Integer temperaturaOleo, Integer pressaoColetorAdmissao,
             Double tensaoBateria, Integer pressaoCombustivel, Double posicaoAcelerador, String numeroIdentificacao,
             String indicadorTestes, String nivelEmissao, String falhas, String airbag, String controleEstabilidade,
-            Double latitude, Double longitude, Integer situacaoEmergencia, String rgSocorista, String idVitima,
+            Double latitude, Double longitude, Integer situacaoEmergencia, String CPFSocorista, String idVitima,
             LocalDateTime dataHora, TipoAmbulancia tipo, boolean disponivel, String placa) {
         this.id = id;
         this.rpm = rpm;
@@ -282,7 +282,7 @@ public class Ambulance {
         this.latitude = latitude;
         this.longitude = longitude;
         this.situacaoEmergencia = situacaoEmergencia;
-        this.rgSocorista = rgSocorista;
+        this.CPFSocorista = CPFSocorista;
         this.idVitima = idVitima;
         this.dataHora = dataHora;
         this.tipo = tipo;

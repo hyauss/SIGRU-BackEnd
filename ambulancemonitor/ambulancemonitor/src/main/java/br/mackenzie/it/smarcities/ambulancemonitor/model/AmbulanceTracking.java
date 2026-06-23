@@ -13,7 +13,7 @@ public class AmbulanceTracking {
     @Id
     public String id;
     private String placaAmbulance;
-    private String rgSocorrista;
+    private String CPFSocorrista;
     private String idVictim;
     private LocalDateTime dataHora;
     private Integer rpm;
@@ -62,12 +62,12 @@ public class AmbulanceTracking {
         this.placaAmbulance = placaAmbulance;
     }
 
-    public String getRgSocorrista() {
-        return rgSocorrista;
+    public String getCPFSocorrista() {
+        return CPFSocorrista;
     }
 
-    public void setRgSocorrista(String rgSocorrista) {
-        this.rgSocorrista = rgSocorrista;
+    public void setCPFSocorrista(String CPFSocorrista) {
+        this.CPFSocorrista = CPFSocorrista;
     }
 
     public LocalDateTime getDataHora() {
@@ -236,7 +236,7 @@ public class AmbulanceTracking {
 
     // Construtores
 
-    public AmbulanceTracking(String placaAmbulance, String rgSocorrista, String idVictim, LocalDateTime dataHora,
+    public AmbulanceTracking(String placaAmbulance, String CPFSocorrista, String idVictim, LocalDateTime dataHora,
             Integer rpm, Integer velocidade, Double nivelDeCombustivel, Double fluxoDeArEntrada,
             Integer temperaturaLiqArrefecimento, Integer temperaturaOleo, Integer pressaoColetorAdmissao,
             Double tensaoBateria, Integer pressaoCombustivel, Double posicaoAcelerador, String numeroIdentificacao,
@@ -244,7 +244,7 @@ public class AmbulanceTracking {
             String controleEstabilidade,
             Double latitude, Double longitude, Integer situacaoEmergencia) {
         this.placaAmbulance = placaAmbulance;
-        this.rgSocorrista = rgSocorrista;
+        this.CPFSocorrista = CPFSocorrista;
         this.idVictim = idVictim;
         this.dataHora = dataHora;
         this.rpm = rpm;

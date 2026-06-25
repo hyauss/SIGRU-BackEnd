@@ -32,7 +32,7 @@ public class AmbulanceTrackingService {
 
     public Boolean save(AmbulanceTracking tracking) {
         Ambulance ambulanceObj = ambulanceService.getAmbulanceByPlaca(tracking.getPlacaAmbulance());
-        Socorrista socorristaObj = socorristaService.getSocorristaByRG(tracking.getRgSocorrista());
+        Socorrista socorristaObj = socorristaService.getSocorristaByCPF(tracking.getCPFSocorrista());
         Victim vitimaObj = victimService.getVictimById(tracking.getIdVictim());
         int estado=0;
         if(vitimaObj!=null){
@@ -40,7 +40,7 @@ public class AmbulanceTrackingService {
                 + vitimaObj.getAlarmePressaoArterial() + vitimaObj.getAlarmeSaturacaoOxigenio();
         }
         if (ambulanceObj != null && socorristaObj != null) {
-            ambulanceObj.setRgSocorista(tracking.getRgSocorrista());
+            ambulanceObj.setCpfSocorrista(tracking.getCPFSocorrista());
             ambulanceObj.setIdVitima(tracking.getIdVictim());
             if (tracking.getDataHora() == null) {
                 ambulanceObj.setDataHora(LocalDateTime.now());
@@ -78,9 +78,9 @@ public class AmbulanceTrackingService {
         }
     }
 
-    public Boolean verificao(String placa, String RG) {
+    public Boolean verificao(String placa, String CPF) {
         Ambulance ambulance = ambulanceService.getAmbulanceByPlaca(placa);
-        Socorrista socorrista = socorristaService.getSocorristaByRG(RG);
+        Socorrista socorrista = socorristaService.getSocorristaByCPF(CPF);
 
         if (ambulance != null && socorrista != null) {
             return true;

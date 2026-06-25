@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Scanner;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
@@ -15,16 +16,21 @@ public class SocorristaService {
 
     @Autowired
     private SocorristaRepository socorristaRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
     
     public SocorristaService(){
     }
 
     public Socorrista save(Socorrista socorrista){
+        socorrista.setSenha(
+                    passwordEncoder.encode(socorrista.getSenha()));
         return this.socorristaRepository.save(socorrista);
     }
 
-    public Socorrista getSocorristaByRG(String RG){
-        Socorrista socorrista = socorristaRepository.findByrg(RG);
+    public Socorrista getSocorristaByCPF(String CPF){
+        Socorrista socorrista = socorristaRepository.findByCPF(CPF).orElse(null);
         if(socorrista != null){
             return socorrista;
         }

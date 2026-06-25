@@ -1,0 +1,122 @@
+
+class Ocorrencia {
+  +String id
+  +LocalDateTime dataHora
+  +String descricao
+  +TipoOcorrencia tipo
+  +Localizacao localizacao
+  +Solicitante solicitante
+  +List<Vitima> vitimas
+}
+
+class Atendimento {
+  +String id
+  +StatusOcorrencia status
+  +LocalDateTime inicio
+  +LocalDateTime fim
+}
+
+class RegulacaoMedica {
++LocalDateTime inicio
+  +String classificacaoRisco
+  +String justificativaClinica
+  +boolean precisaAmbulancia
+  +String tipoAmbulancia
+  +String orientacoes
+}
+
+class Despacho {
+  +LocalDateTime horarioDespacho
+  +LocalDateTime chegadaLocal
+  +LocalDateTime saidaLocal
+  +LocalDateTime chegadaHospital
+}
+
+class Usuario {
+  +String id
+  +String nome
+  +TipoUsuario tipo
+}
+
+class Ambulancia {
+  +String id
+  +String placa
+  +String tipo
+  +boolean disponivel
+}
+
+class Hospital {
+  +String id
+  +String nome
+  +int capacidade
+  +int vagasDisponiveis
+}
+
+class Localizacao {
+  +String endereco
+  +String numero
+  +String bairro
+  +String cidade
+  +String referencia
+}
+
+class Solicitante {
+  +String nome
+  +String telefone
+}
+
+class Vitima {
+  +int idadeAproximada
+  +String sexo
+  +boolean consciente
+  +boolean respirando
+  +boolean sangramento
+  +boolean grave
+}
+
+class TipoUsuario {
+  <<enumeration>>
+  TARM
+  MEDICO_REGULADOR
+  RADIO_OPERADOR
+}
+
+class StatusOcorrencia {
+  <<enumeration>>
+  ABERTA
+  EM_TRIAGEM
+  EM_REGULACAO
+  AGUARDANDO_DESPACHO
+  EM_ATENDIMENTO
+  EM_TRANSPORTE
+  NO_HOSPITAL
+  FINALIZADA
+}
+
+class TipoOcorrencia {
+  <<enumeration>>
+  ACIDENTE
+  INCENDIO
+  MAL_SUBITO
+  AGRESSAO
+  OUTRO
+}
+
+Ocorrencia "1" --> "1" Localizacao
+Ocorrencia "1" --> "1" Solicitante
+Ocorrencia "1" --> "*" Vitima
+
+Atendimento "1" --> "1" Ocorrencia
+Atendimento "1" --> "1" RegulacaoMedica
+Atendimento "1" --> "1" Despacho
+Atendimento "1" --> "1" Usuario : tarm
+
+RegulacaoMedica "1" --> "1" Usuario : medico
+Despacho "1" --> "1" Usuario : radioOperador
+
+Despacho "0..1" --> "1" Ambulancia
+Despacho "0..1" --> "1" Hospital
+
+Usuario --> TipoUsuario
+Atendimento --> StatusOcorrencia
+Ocorrencia --> TipoOcorrencia

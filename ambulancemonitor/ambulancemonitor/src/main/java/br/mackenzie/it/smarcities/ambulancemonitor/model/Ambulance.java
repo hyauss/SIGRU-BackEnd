@@ -6,6 +6,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.TipoAmbulancia;
+
 @Document("Ambulances")
 public class Ambulance {
 
@@ -33,9 +35,11 @@ public class Ambulance {
     private Double latitude;
     private Double longitude;
     private Integer situacaoEmergencia;
-    private String rgSocorista;
+    private String cpfSocorrista;
     private String idVitima;
     private LocalDateTime dataHora;
+    private TipoAmbulancia tipo;
+    private boolean disponivel;
 
     @Indexed(unique = true)
     private String placa;
@@ -202,12 +206,12 @@ public class Ambulance {
         this.situacaoEmergencia = situacaoEmergencia;
     }
 
-    public String getRgSocorista() {
-        return rgSocorista;
+    public String getCpfSocorrista() {
+        return cpfSocorrista;
     }
 
-    public void setRgSocorista(String rgSocorista) {
-        this.rgSocorista = rgSocorista;
+    public void setCpfSocorrista(String cpfSocorrista) {
+        this.cpfSocorrista = cpfSocorrista;
     }
 
     public String getIdVitima() {
@@ -234,14 +238,31 @@ public class Ambulance {
         this.placa = placa;
     }
 
-    // Construtores
+    public TipoAmbulancia getTipo() {
+        return tipo;
+    }
 
-    public Ambulance(Integer rpm, Integer velocidade, Double nivelDeCombustivel, Double fluxoDeArEntrada,
+    public void setTipo(TipoAmbulancia tipo) {
+        this.tipo = tipo;
+    }
+
+    public boolean isDisponivel() {
+        return disponivel;
+    }
+
+    public void setDisponivel(boolean disponivel) {
+        this.disponivel = disponivel;
+    }
+
+      // Construtores
+
+    public Ambulance(String id, Integer rpm, Integer velocidade, Double nivelDeCombustivel, Double fluxoDeArEntrada,
             Integer temperaturaLiqArrefecimento, Integer temperaturaOleo, Integer pressaoColetorAdmissao,
             Double tensaoBateria, Integer pressaoCombustivel, Double posicaoAcelerador, String numeroIdentificacao,
-            String indicadorTestes, String nivelEmissao, String falhas, String airbag,
-            String controleEstabilidade, Double latitude, Double longitude, Integer situacaoEmergencia,
-            String rgSocorista, String idVitima, LocalDateTime dataHora, String placa) {
+            String indicadorTestes, String nivelEmissao, String falhas, String airbag, String controleEstabilidade,
+            Double latitude, Double longitude, Integer situacaoEmergencia, String cpfSocorrista, String idVitima,
+            LocalDateTime dataHora, TipoAmbulancia tipo, boolean disponivel, String placa) {
+        this.id = id;
         this.rpm = rpm;
         this.velocidade = velocidade;
         this.nivelDeCombustivel = nivelDeCombustivel;
@@ -261,11 +282,26 @@ public class Ambulance {
         this.latitude = latitude;
         this.longitude = longitude;
         this.situacaoEmergencia = situacaoEmergencia;
-        this.rgSocorista = rgSocorista;
+        this.cpfSocorrista = cpfSocorrista;
         this.idVitima = idVitima;
         this.dataHora = dataHora;
+        this.tipo = tipo;
+        this.disponivel = disponivel;
         this.placa = placa;
-
     }
 
+     public Ambulance() {
+    
+    }
+
+    @Override
+public String toString() {
+    return "Ambulance{" +
+            "rpm=" + rpm +
+            ", velocidade=" + velocidade +
+            ", nivelDeCombustivel=" + nivelDeCombustivel +
+            ", cpfSocorrista='" + cpfSocorrista + '\'' +
+            ", placa='" + placa + '\'' +
+            '}';
+}
 }

@@ -71,6 +71,8 @@ public class AuthController {
             // usuário autenticado (vem do UserDetailsService)
             Socorrista socorrista = (Socorrista) authentication.getPrincipal();
 
+            loginDelayService.registerSuccess(key);
+
             // gera JWT
             String token = tokenService.gerarToken(socorrista);
 

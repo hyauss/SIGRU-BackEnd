@@ -40,7 +40,7 @@ public class AmbulanceTrackingService {
                 + vitimaObj.getAlarmePressaoArterial() + vitimaObj.getAlarmeSaturacaoOxigenio();
         }
         if (ambulanceObj != null && socorristaObj != null) {
-            ambulanceObj.setCPFSocorista(tracking.getCPFSocorrista());
+            ambulanceObj.setCpfSocorrista(tracking.getCPFSocorrista());
             ambulanceObj.setIdVitima(tracking.getIdVictim());
             if (tracking.getDataHora() == null) {
                 ambulanceObj.setDataHora(LocalDateTime.now());

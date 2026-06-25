@@ -86,6 +86,10 @@ public class Socorrista implements UserDetails {
         this.senha = senha;
     }
 
+    public String getSenha() {
+        return senha;
+    }
+
     // ===== Construtores =====
 
     public Socorrista(String CPF, String senha, int unidade) {

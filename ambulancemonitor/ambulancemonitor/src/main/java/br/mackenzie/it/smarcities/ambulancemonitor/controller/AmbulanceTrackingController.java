@@ -15,9 +15,9 @@ public class AmbulanceTrackingController {
     @Autowired
     private AmbulanceTrackingService ambulanceTrackingService;
 
-    @GetMapping("/ambulanceTracking/verificacao/{placa}/{RG}")
-    public Boolean verificacao(@PathVariable String placa, @PathVariable String RG) {
-        return this.ambulanceTrackingService.verificao(placa, RG);
+    @GetMapping("/ambulanceTracking/verificacao/{placa}/{CPF}")
+    public Boolean verificacao(@PathVariable String placa, @PathVariable String CPF) {
+        return this.ambulanceTrackingService.verificao(placa, CPF);
     }
 
     @PostMapping("/ambulanceTracking")

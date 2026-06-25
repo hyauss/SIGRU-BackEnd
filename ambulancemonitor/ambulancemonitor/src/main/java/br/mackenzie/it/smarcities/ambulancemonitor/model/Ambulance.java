@@ -35,7 +35,7 @@ public class Ambulance {
     private Double latitude;
     private Double longitude;
     private Integer situacaoEmergencia;
-    private String CPFSocorista;
+    private String cpfSocorrista;
     private String idVitima;
     private LocalDateTime dataHora;
     private TipoAmbulancia tipo;
@@ -206,12 +206,12 @@ public class Ambulance {
         this.situacaoEmergencia = situacaoEmergencia;
     }
 
-    public String getCPFSocorista() {
-        return CPFSocorista;
+    public String getCpfSocorrista() {
+        return cpfSocorrista;
     }
 
-    public void setCPFSocorista(String CPFSocorista) {
-        this.CPFSocorista = CPFSocorista;
+    public void setCpfSocorrista(String cpfSocorrista) {
+        this.cpfSocorrista = cpfSocorrista;
     }
 
     public String getIdVitima() {
@@ -260,7 +260,7 @@ public class Ambulance {
             Integer temperaturaLiqArrefecimento, Integer temperaturaOleo, Integer pressaoColetorAdmissao,
             Double tensaoBateria, Integer pressaoCombustivel, Double posicaoAcelerador, String numeroIdentificacao,
             String indicadorTestes, String nivelEmissao, String falhas, String airbag, String controleEstabilidade,
-            Double latitude, Double longitude, Integer situacaoEmergencia, String CPFSocorista, String idVitima,
+            Double latitude, Double longitude, Integer situacaoEmergencia, String cpfSocorrista, String idVitima,
             LocalDateTime dataHora, TipoAmbulancia tipo, boolean disponivel, String placa) {
         this.id = id;
         this.rpm = rpm;
@@ -282,7 +282,7 @@ public class Ambulance {
         this.latitude = latitude;
         this.longitude = longitude;
         this.situacaoEmergencia = situacaoEmergencia;
-        this.CPFSocorista = CPFSocorista;
+        this.cpfSocorrista = cpfSocorrista;
         this.idVitima = idVitima;
         this.dataHora = dataHora;
         this.tipo = tipo;
@@ -293,4 +293,15 @@ public class Ambulance {
      public Ambulance() {
     
     }
+
+    @Override
+public String toString() {
+    return "Ambulance{" +
+            "rpm=" + rpm +
+            ", velocidade=" + velocidade +
+            ", nivelDeCombustivel=" + nivelDeCombustivel +
+            ", cpfSocorrista='" + cpfSocorrista + '\'' +
+            ", placa='" + placa + '\'' +
+            '}';
+}
 }

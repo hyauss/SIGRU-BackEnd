@@ -5,5 +5,4 @@ public enum TipoUsuario {
     medicalRegulator,    // Médico Regulador
     radioOperator,       // Rádio Operador
     firstResponder,      // Socorrista / Equipe de Campo
-    unidentified
 }

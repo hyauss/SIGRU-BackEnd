@@ -24,6 +24,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.security.JwtFilter;
+import br.mackenzie.it.smarcities.ambulancemonitor.service.SocorristaDetailsService;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.UsuarioCRUDetailsService;
 
 @EnableMethodSecurity
@@ -57,7 +58,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/hash").permitAll()
                         // DEBUGLOCAL
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        
+
                         .anyRequest().authenticated())
 
                 // Filtro JWT antes do filtro padrão de login
@@ -122,6 +123,18 @@ public class SecurityConfig {
     @Bean
     public AuthenticationProvider cruAuthenticationProvider(
             UsuarioCRUDetailsService userDetailsService) {
+
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+
+        provider.setUserDetailsService(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+
+        return provider;
+    }
+
+    @Bean
+    public AuthenticationProvider socorristaAuthenticationProvider(
+            SocorristaDetailsService userDetailsService) {
 
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
 

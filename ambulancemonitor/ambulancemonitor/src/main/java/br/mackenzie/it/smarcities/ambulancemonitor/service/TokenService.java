@@ -10,7 +10,7 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 
-import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.TipoUsuario;
 
 @Service
 public class TokenService {
@@ -24,14 +24,15 @@ public class TokenService {
     // =========================
     // GERAR TOKEN
     // =========================
-    public String gerarToken(Socorrista socorrista) {
+    public String gerarToken(String subject, String id, TipoUsuario tipoUsuario) {
 
         Algorithm algorithm = Algorithm.HMAC256(secret);
 
         return JWT.create()
                 .withIssuer("br.mackenzie.it.smarcities.ambulancemonitor")
-                .withSubject(socorrista.getCPF())
-                .withClaim("id", socorrista.getId())
+                .withSubject(subject)
+                .withClaim("id", id)
+                .withClaim("tipo", tipoUsuario.name())
                 .withExpiresAt(
                         Instant.now().plus(expirationHours, ChronoUnit.HOURS))
                 .sign(algorithm);

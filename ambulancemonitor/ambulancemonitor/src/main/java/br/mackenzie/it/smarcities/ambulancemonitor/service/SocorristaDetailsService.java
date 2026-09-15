@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
 
 @Service
-public class UsuarioDetailsService implements UserDetailsService {
+public class SocorristaDetailsService implements UserDetailsService {
 
     @Autowired
     private SocorristaRepository socorristaRepository;

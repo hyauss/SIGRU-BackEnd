@@ -58,8 +58,14 @@ public class SecurityConfig {
                         .requestMatchers("/auth/hash").permitAll()
                         // DEBUGLOCAL
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // DEBUG WEBSOCKET
+                        .requestMatchers("/teste/**").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
 
-                        .anyRequest().authenticated())
+                        .anyRequest().authenticated()
+
+                        // .requestMatchers("/ws/**").permitAll()
+                )
 
                 // Filtro JWT antes do filtro padrão de login
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)

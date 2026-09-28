@@ -23,7 +23,7 @@ public class AmbulanceController {
 
     @Autowired
     private AmbulanceWebSocketHandler webSocketHandler;
-    
+
     @GetMapping("/ambulance/byPlaca/{placa}")
     public Ambulance getAmbulaceByPlaca(@PathVariable String placa) {
         return this.ambulanceService.getAmbulanceByPlaca(placa);
@@ -72,14 +72,97 @@ public class AmbulanceController {
 
     @GetMapping("/teste/{ambulanceId}")
     public void teste(@PathVariable String ambulanceId) {
+
         webSocketHandler.sendToAmbulance(
                 ambulanceId,
                 """
-                {
-                    "id": "123",
-                    "occurrenceType": "ONGOING",
-                    "address": "Rua Teste, 123"
-                }
-                """);
+                        {
+                            "id": "123456",
+                            "occurrenceType": "ONGOING",
+                            "timeOfOccurrence": "2026-09-28T10:30:00-03:00",
+                            "address": "Rua Teste, 123 - São Paulo, SP",
+                            "numberOfVictims": 2,
+                            "emergencyMotive": "Acidente de trânsito",
+                            "emergencyNature": "Colisão entre veículos",
+                            "observations": "Duas vítimas encontradas no local. Ambas conscientes.",
+                            "victims": [
+                                {
+                                    "id": "patient-001",
+                                    "name": "Pedro Silva",
+                                    "age": 32,
+                                    "dateOfBirth": "1994-03-15T00:00:00-03:00",
+                                    "bloodType": "oPositive",
+                                    "biologicalSex": "male",
+                                    "documentType": "cpf",
+                                    "documentNumber": "12345678900",
+                                    "ethnicity": "parda",
+                                    "mainComplaint": "Dor no braço direito",
+                                    "eventSituation": "Vítima encontrada dentro do veículo",
+                                    "pacientLocWhenFound": "Banco do motorista",
+                                    "pacientClothesWhenFound": "Camiseta e calça",
+                                    "riscClassification": "yellow",
+                                    "isBleeding": false,
+                                    "eyeOpening": "espontaneo",
+                                    "verbalResponse": "oriented",
+                                    "motorResponse": "obeysCommands",
+                                    "pupillaryReactivity": "bothReact",
+                                    "bloodPressureMmHg": 120,
+                                    "pulsePressureMmHg": 80,
+                                    "heartRateBpm": 82,
+                                    "respiratoryRateMrm": 18,
+                                    "capillaryBloodGlucoseMgDL": 98,
+                                    "pulseOximetryPercent": 98,
+                                    "temperatureC": 36,
+                                    "preExistingConditions": "Nenhuma",
+                                    "dailyMedications": "Nenhuma",
+                                    "allergies": "Nenhuma",
+                                    "undergoingTreatment": "Não",
+                                    "lastMealTime": "08:00",
+                                    "pregnant": "no",
+                                    "otherInformation": "Paciente orientado e colaborativo.",
+                                    "needsHospital": true
+                                },
+                                {
+                                    "id": "patient-002",
+                                    "name": "Maria Souza",
+                                    "age": 28,
+                                    "dateOfBirth": "1998-07-21T00:00:00-03:00",
+                                    "bloodType": "aPositive",
+                                    "biologicalSex": "female",
+                                    "documentType": "rg",
+                                    "documentNumber": "12345678",
+                                    "ethnicity": "branca",
+                                    "mainComplaint": "Dor na perna esquerda",
+                                    "eventSituation": "Vítima encontrada fora do veículo",
+                                    "pacientLocWhenFound": "Próximo ao veículo",
+                                    "pacientClothesWhenFound": "Blusa e calça",
+                                    "riscClassification": "green",
+                                    "isBleeding": false,
+                                    "eyeOpening": "espontaneo",
+                                    "verbalResponse": "oriented",
+                                    "motorResponse": "obeysCommands",
+                                    "pupillaryReactivity": "bothReact",
+                                    "bloodPressureMmHg": 118,
+                                    "pulsePressureMmHg": 78,
+                                    "heartRateBpm": 76,
+                                    "respiratoryRateMrm": 17,
+                                    "capillaryBloodGlucoseMgDL": 102,
+                                    "pulseOximetryPercent": 99,
+                                    "temperatureC": 36,
+                                    "preExistingConditions": "Nenhuma",
+                                    "dailyMedications": "Nenhuma",
+                                    "allergies": "Penicilina",
+                                    "undergoingTreatment": "Não",
+                                    "lastMealTime": "09:00",
+                                    "pregnant": "no",
+                                    "otherInformation": "Sem outras informações.",
+                                    "needsHospital": false
+                                }
+                            ],
+                            "conclusionType": "hospitalVagaNormal",
+                            "hospital": "Hospital Municipal de Teste",
+                            "hospitalLocation": "Av. Exemplo, 500 - São Paulo, SP"
+                        }
+                        """);
     }
 }

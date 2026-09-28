@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.LoginCRUDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.LoginDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.TokenDTO;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.UsuarioCRU;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.TipoUsuario;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.LoginDelayService;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.RateLimitService;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.TokenService;
@@ -45,6 +48,9 @@ public class AuthController {
     @Autowired
     private LoginDelayService loginDelayService;
 
+    @Autowired 
+    private AmbulanceRepository ambulanceRepository;
+
     @PostMapping("/login")
     public ResponseEntity<TokenDTO> login(
             @Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
@@ -66,6 +72,11 @@ public class AuthController {
         loginDelayService.applyDelay(key);
 
         try {
+
+            Ambulance ambulance = ambulanceRepository.findByplaca(dto.placa());
+                if (ambulance == null) {
+                    throw new BadCredentialsException("Credenciais inválidas");
+                }
 
             // cria o token de autenticação com email e senha
             UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

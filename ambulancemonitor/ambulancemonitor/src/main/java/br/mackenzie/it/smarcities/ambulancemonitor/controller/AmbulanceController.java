@@ -70,11 +70,11 @@ public class AmbulanceController {
         this.ambulanceService.save(ambulance);
     }
 
-    @GetMapping("/teste/{ambulanceId}")
-    public void teste(@PathVariable String ambulanceId) {
+    @GetMapping("/teste/{ambulancePlate}")
+    public void teste(@PathVariable String ambulancePlate) {
 
         webSocketHandler.sendToAmbulance(
-                ambulanceId,
+                ambulancePlate,
                 """
                         {
                             "id": "123456",

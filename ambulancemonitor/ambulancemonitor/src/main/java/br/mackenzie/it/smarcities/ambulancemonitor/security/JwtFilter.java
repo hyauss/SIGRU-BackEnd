@@ -41,6 +41,12 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
 
+        // 🔓 WebSocket — autenticação JWT é feita no HandshakeInterceptor
+        if (path.startsWith("/ws")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String token = recuperarToken(request);
 
         if (token != null) {

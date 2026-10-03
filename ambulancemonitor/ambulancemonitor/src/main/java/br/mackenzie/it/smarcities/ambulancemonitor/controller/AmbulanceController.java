@@ -15,10 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.interfaces.DecodedJWT;
+
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.AmbulanceUpdateDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.AmbulanceService;
 import br.mackenzie.it.smarcities.ambulancemonitor.websocket.AmbulanceWebSocketHandler;
+import jakarta.servlet.http.HttpServletRequest;
 
 @RequestMapping("/ambulance")
 @RestController
@@ -75,11 +79,16 @@ public class AmbulanceController {
         this.ambulanceService.save(ambulance);
     }
 
-    @PatchMapping("/{placa}")
+    @PatchMapping("/patch")
     public ResponseEntity<Ambulance> patch(
-            @PathVariable String placa,
+            HttpServletRequest request,
             @RequestBody  AmbulanceUpdateDTO dto) {
 
+            String token = request.getHeader("Authorization").substring(7);
+
+            DecodedJWT decoded = JWT.decode(token);
+
+            String placa = decoded.getClaim("ambulancePlate").asString();
         return ResponseEntity.ok(
             ambulanceService.patch(placa, dto)
         );

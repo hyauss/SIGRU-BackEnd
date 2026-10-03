@@ -59,8 +59,9 @@ public class SecurityConfig {
                         // DEBUGLOCAL
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // DEBUG WEBSOCKET
-                        .requestMatchers("/teste/**").permitAll()
+                        .requestMatchers("ambulance/teste/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers("/error").permitAll() 
 
                         .anyRequest().authenticated()
 
@@ -111,6 +112,7 @@ public class SecurityConfig {
                 "POST",
                 "PUT",
                 "DELETE",
+                "PATCH",
                 "OPTIONS"));
 
         configuration.setAllowedHeaders(List.of(

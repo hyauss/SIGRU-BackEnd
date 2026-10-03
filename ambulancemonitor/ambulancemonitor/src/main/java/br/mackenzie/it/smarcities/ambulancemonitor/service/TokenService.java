@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.auth0.jwt.JWT;
+import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 
@@ -25,18 +26,31 @@ public class TokenService {
     // GERAR TOKEN
     // =========================
     public String gerarToken(String subject, String id, TipoUsuario tipoUsuario) {
+    return gerarToken(subject, id, tipoUsuario, null);
+}
 
-        Algorithm algorithm = Algorithm.HMAC256(secret);
+public String gerarToken(
+        String subject,
+        String id,
+        TipoUsuario tipoUsuario,
+        String ambulancePlate) {
 
-        return JWT.create()
-                .withIssuer("br.mackenzie.it.smarcities.ambulancemonitor")
-                .withSubject(subject)
-                .withClaim("id", id)
-                .withClaim("tipo", tipoUsuario.name())
-                .withExpiresAt(
-                        Instant.now().plus(expirationHours, ChronoUnit.HOURS))
-                .sign(algorithm);
+    Algorithm algorithm = Algorithm.HMAC256(secret);
+
+    JWTCreator.Builder builder = JWT.create()
+            .withIssuer("br.mackenzie.it.smarcities.ambulancemonitor")
+            .withSubject(subject)
+            .withClaim("id", id)
+            .withClaim("tipo", tipoUsuario.name())
+            .withExpiresAt(
+                    Instant.now().plus(expirationHours, ChronoUnit.HOURS));
+
+    if (ambulancePlate != null) {
+        builder.withClaim("ambulancePlate", ambulancePlate);
     }
+
+    return builder.sign(algorithm);
+}
 
     // =========================
     // VALIDAR TOKEN

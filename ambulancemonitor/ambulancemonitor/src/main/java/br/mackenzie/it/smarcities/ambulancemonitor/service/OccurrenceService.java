@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.OccurrenceDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Occurrence;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
 
@@ -47,6 +48,38 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceReposito
                 occurrence.setVictims(dto.victims());
             }
 
+            if (dto.conclusionType() != null) {
+                occurrence.setConclusionType(dto.conclusionType());
+            }
+
+            if (dto.hospital() != null) {
+                occurrence.setHospital(dto.hospital());
+            }
+
+            if (dto.hospitalLocation() != null) {
+                occurrence.setHospitalLocation(dto.hospitalLocation());
+            }
+
+            if (dto.occurrenceType() != null) {
+                occurrence.setOccurrenceType(dto.occurrenceType());
+            }
+
+            if (dto.address() != null) {
+                occurrence.setAddress(dto.address());
+            }
+
+            if (dto.emergencyMotive() != null) {
+                occurrence.setEmergencyMotive(dto.emergencyMotive());
+            }
+
+            if (dto.emergencyNature() != null) {
+                occurrence.setEmergencyNature(dto.emergencyNature());
+            }
+
+            if (dto.observations() != null) {
+                occurrence.setObservations(dto.observations());
+            }
+
             return occurrenceRepository.save(occurrence);
         }
 
@@ -57,7 +90,12 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceReposito
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
             }
 
-            // 2. Extrai o occurrenceId vinculado à ambulância
+            // 2. Se a ambulância está disponível, não possui ocorrência ativa em andamento
+            if (ambulance.getStatus() == AmbulanceStatus.available) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância disponível, nenhuma ocorrência em andamento");
+            }
+
+            // 3. Extrai o occurrenceId vinculado à ambulância
             String occurrenceId = ambulance.getOccurrenceId();
             if (occurrenceId == null || occurrenceId.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nenhuma ocorrência atribuída a esta ambulância");

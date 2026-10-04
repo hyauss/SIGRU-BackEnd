@@ -5,5 +5,13 @@ import java.util.Map;
 
 public record OccurrenceDTO(
     String inability,
-    List<Map<String, Object>> victims
+    List<Map<String, Object>> victims,
+    String conclusionType,
+    String hospital,
+    String hospitalLocation,
+    String occurrenceType,
+    String address,
+    String emergencyMotive,
+    String emergencyNature,
+    String observations
 ) {}

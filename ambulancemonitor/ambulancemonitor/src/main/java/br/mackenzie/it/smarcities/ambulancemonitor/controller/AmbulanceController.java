@@ -188,9 +188,9 @@ public class AmbulanceController {
                             "hospitalLocation": ""
                         }
                         """);
+                        //  "conclusionType": "hospitalVagaNormal",
+                        //     "hospital": "Hospital Municipal de Teste",
+                        //     "hospitalLocation": "Av. Exemplo, 500 - São Paulo, SP"
     }
 }
 
-// "conclusionType": "hospitalVagaNormal",
-// "hospital": "Hospital Municipal de Teste",
-// "hospitalLocation": "Av. Exemplo, 500 - São Paulo, SP"

@@ -43,6 +43,10 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceReposito
                 occurrence.setReportInability(dto.inability());
             }
 
+            if (dto.victims() != null) {
+                occurrence.setVictims(dto.victims());
+            }
+
             return occurrenceRepository.save(occurrence);
         }
 }

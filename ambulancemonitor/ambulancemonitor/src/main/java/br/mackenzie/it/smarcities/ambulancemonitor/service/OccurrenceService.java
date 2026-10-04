@@ -49,4 +49,22 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceReposito
 
             return occurrenceRepository.save(occurrence);
         }
+
+        public Occurrence getByPlaca(String placa) {
+            // 1. Busca a ambulância pela placa
+            Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+            if (ambulance == null) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
+            }
+
+            // 2. Extrai o occurrenceId vinculado à ambulância
+            String occurrenceId = ambulance.getOccurrenceId();
+            if (occurrenceId == null || occurrenceId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nenhuma ocorrência atribuída a esta ambulância");
+            }
+
+            // 3. Busca a ocorrência pelo ID extraído
+            return occurrenceRepository.findById(occurrenceId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
+        }
 }

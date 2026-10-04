@@ -2,6 +2,8 @@ package br.mackenzie.it.smarcities.ambulancemonitor.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +24,11 @@ public class OccurrenceController {
 
     @Autowired
     private OccurrenceService occurrenceService;
+
+    @GetMapping("/byPlaca/{placa}")
+    public ResponseEntity<Occurrence> getByPlaca(@PathVariable String placa) {
+        return ResponseEntity.ok(occurrenceService.getByPlaca(placa));
+    }
 
     @PatchMapping("/patch")
     public ResponseEntity<Occurrence> patch(

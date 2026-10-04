@@ -144,7 +144,7 @@ public class AmbulanceController {
                                     "lastMealTime": "08:00",
                                     "pregnant": "no",
                                     "otherInformation": "Paciente orientado e colaborativo.",
-                                    "needsHospital": true
+                                    "needsHospital": false
                                 },
                                 {
                                     "id": "patient-002",
@@ -183,10 +183,14 @@ public class AmbulanceController {
                                     "needsHospital": false
                                 }
                             ],
-                            "conclusionType": "hospitalVagaNormal",
-                            "hospital": "Hospital Municipal de Teste",
-                            "hospitalLocation": "Av. Exemplo, 500 - São Paulo, SP"
+                            "conclusionType": "",
+                            "hospital": "",
+                            "hospitalLocation": ""
                         }
                         """);
     }
 }
+
+// "conclusionType": "hospitalVagaNormal",
+// "hospital": "Hospital Municipal de Teste",
+// "hospitalLocation": "Av. Exemplo, 500 - São Paulo, SP"

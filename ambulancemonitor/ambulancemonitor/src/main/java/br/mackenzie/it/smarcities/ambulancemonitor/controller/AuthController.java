@@ -92,7 +92,7 @@ public class AuthController {
             loginDelayService.registerSuccess(key);
 
             // gera JWT
-            String token = tokenService.gerarToken(socorrista.getCPF(),socorrista.getId(), TipoUsuario.firstResponder);
+            String token = tokenService.gerarToken(socorrista.getCPF(),socorrista.getId(), TipoUsuario.firstResponder,dto.placa());
 
             return ResponseEntity.ok(new TokenDTO(token));
 

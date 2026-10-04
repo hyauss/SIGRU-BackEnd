@@ -6,6 +6,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.TipoAmbulancia;
 
 @Document("Ambulances")
@@ -39,12 +40,21 @@ public class Ambulance {
     private String idVitima;
     private LocalDateTime dataHora;
     private TipoAmbulancia tipo;
-    private boolean disponivel;
+    private AmbulanceStatus status;
+    private String occurrenceId;
 
     @Indexed(unique = true)
     private String placa;
 
     // Getters e Setters
+
+     public String getOccurrenceId() {
+        return occurrenceId;
+    }
+
+    public void setOccurrenceId(String occurrenceId) {
+        this.occurrenceId = occurrenceId;
+    }
 
     public String getId() {
         return id;
@@ -246,12 +256,12 @@ public class Ambulance {
         this.tipo = tipo;
     }
 
-    public boolean isDisponivel() {
-        return disponivel;
+    public AmbulanceStatus getStatus() {
+        return status;
     }
 
-    public void setDisponivel(boolean disponivel) {
-        this.disponivel = disponivel;
+    public void setStatus(AmbulanceStatus status) {
+        this.status = status;
     }
 
       // Construtores
@@ -261,7 +271,7 @@ public class Ambulance {
             Double tensaoBateria, Integer pressaoCombustivel, Double posicaoAcelerador, String numeroIdentificacao,
             String indicadorTestes, String nivelEmissao, String falhas, String airbag, String controleEstabilidade,
             Double latitude, Double longitude, Integer situacaoEmergencia, String cpfSocorrista, String idVitima,
-            LocalDateTime dataHora, TipoAmbulancia tipo, boolean disponivel, String placa) {
+            LocalDateTime dataHora, TipoAmbulancia tipo, AmbulanceStatus status, String placa) {
         this.id = id;
         this.rpm = rpm;
         this.velocidade = velocidade;
@@ -286,7 +296,7 @@ public class Ambulance {
         this.idVitima = idVitima;
         this.dataHora = dataHora;
         this.tipo = tipo;
-        this.disponivel = disponivel;
+        this.status = status;
         this.placa = placa;
     }
 

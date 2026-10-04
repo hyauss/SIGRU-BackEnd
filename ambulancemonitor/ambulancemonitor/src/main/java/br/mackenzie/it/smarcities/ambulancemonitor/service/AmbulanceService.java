@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Scanner;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
+import br.mackenzie.it.smarcities.ambulancemonitor.dto.AmbulanceUpdateDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.execoesEspecificas.cpfInvalidoException;
@@ -42,7 +45,7 @@ public class AmbulanceService {
             return ambulanceRepository.save(ambulance);
         } else {
             System.out.print("entrou na exe");
-              throw new cpfInvalidoException("O CPF: " + ambulance.getCpfSocorrista() + " não foi encontrado.");
+            throw new cpfInvalidoException("O CPF: " + ambulance.getCpfSocorrista() + " não foi encontrado.");
         }
     }
 
@@ -124,4 +127,21 @@ public class AmbulanceService {
         }
         return true;
     }
+
+    public Ambulance patch(String placa, AmbulanceUpdateDTO dto) {
+    Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+            if(ambulance == null){
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Ambulância não encontrada");
+    }
+
+    if (dto.status() != null) {
+        ambulance.setStatus(dto.status());
+    }
+    
+    if (dto.occurrenceId() != null) {
+        ambulance.setOccurrenceId(dto.occurrenceId());
+    }
+
+    return ambulanceRepository.save(ambulance);
+}
 }

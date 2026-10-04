@@ -137,6 +137,10 @@ public class AmbulanceService {
     if (dto.status() != null) {
         ambulance.setStatus(dto.status());
     }
+    
+    if (dto.occurrenceId() != null) {
+        ambulance.setOccurrenceId(dto.occurrenceId());
+    }
 
     return ambulanceRepository.save(ambulance);
 }

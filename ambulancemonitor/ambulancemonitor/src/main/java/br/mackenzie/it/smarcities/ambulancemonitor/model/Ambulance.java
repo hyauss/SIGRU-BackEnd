@@ -41,11 +41,20 @@ public class Ambulance {
     private LocalDateTime dataHora;
     private TipoAmbulancia tipo;
     private AmbulanceStatus status;
+    private String occurrenceId;
 
     @Indexed(unique = true)
     private String placa;
 
     // Getters e Setters
+
+     public String getOccurrenceId() {
+        return occurrenceId;
+    }
+
+    public void setOccurrenceId(String occurrenceId) {
+        this.occurrenceId = occurrenceId;
+    }
 
     public String getId() {
         return id;

@@ -1,27 +1,37 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.model;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.TipoOcorrencia;
-
 @Document(collection = "ocorrencias")
-public class Ocorrencia {
+public class Occurrence {
     
     @Id
     private String id;
 
-    private LocalDateTime dataHora;
-    private String descricao;
-    private TipoOcorrencia tipo;
+    private String reportInability;
+    private String ambulanceID;
+    public String getId() {
+        return id;
+    }
 
-    private Localizacao localizacao;
-    private Solicitante solicitanteId;
+    public void setId(String id) {
+        this.id = id;
+    }
 
-    private List<Victim> vitimas;
+    public String getReportInability() {
+        return reportInability;
+    }
+    
+    public void setReportInability(String reportInability) {
+        this.reportInability = reportInability;
+    }
+    public String getAmbulanceID() {
+        return ambulanceID;
+    }
+    public void setAmbulanceID(String ambulanceID) {
+        this.ambulanceID = ambulanceID;
+    }
 
     
 }

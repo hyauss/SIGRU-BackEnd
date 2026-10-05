@@ -64,6 +64,11 @@ public class Occurrence {
         this.id = id;
     }
 
+    public String getNumeroEmergencia() {
+        if (id == null || id.isBlank()) return "";
+        return id.length() > 8 ? id.substring(id.length() - 8).toUpperCase() : id.toUpperCase();
+    }
+
     public LocalDateTime getDataHoraAbertura() {
         return dataHoraAbertura;
     }

@@ -45,6 +45,28 @@ public class OccurrenceController {
         return ResponseEntity.ok(occurrenceService.listar(status));
     }
 
+    @GetMapping("/ativas")
+    public ResponseEntity<List<Occurrence>> listarAtivas() {
+        return ResponseEntity.ok(occurrenceService.listarAtivas());
+    }
+
+    @GetMapping("/historico")
+    public ResponseEntity<List<Occurrence>> listarHistorico() {
+        return ResponseEntity.ok(occurrenceService.listarHistorico());
+    }
+
+    @GetMapping("/medico-regulador")
+    public ResponseEntity<List<Occurrence>> listarParaRegulacaoMedica() {
+        return ResponseEntity.ok(occurrenceService.listarParaRegulacaoMedica());
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<Occurrence>> buscar(
+            @RequestParam(required = false, defaultValue = "telefone") String tipo,
+            @RequestParam(required = false, defaultValue = "") String query) {
+        return ResponseEntity.ok(occurrenceService.buscar(tipo, query));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Occurrence> buscarPorId(@PathVariable String id) {
         return ResponseEntity.ok(occurrenceService.buscarPorId(id));

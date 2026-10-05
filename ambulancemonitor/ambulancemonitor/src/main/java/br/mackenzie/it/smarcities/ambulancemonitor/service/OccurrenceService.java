@@ -67,10 +67,60 @@ public class OccurrenceService {
     }
 
     /**
-     * Busca ocorrência pelo ID.
+     * Lista todas as ocorrências ativas (não encerradas).
+     */
+    public List<Occurrence> listarAtivas() {
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA);
+        return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
+    }
+
+    /**
+     * Lista histórico de ocorrências encerradas (Finalizadas ou Canceladas).
+     */
+    public List<Occurrence> listarHistorico() {
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA);
+        return occurrenceRepository.findByStatusInOrderByDataHoraAberturaDesc(encerradas);
+    }
+
+    /**
+     * Lista ocorrências relevantes para o Médico Regulador.
+     */
+    public List<Occurrence> listarParaRegulacaoMedica() {
+        List<StatusOcorrencia> regulacao = List.of(
+            StatusOcorrencia.EM_REGULACAO,
+            StatusOcorrencia.AGUARDANDO_DESPACHO,
+            StatusOcorrencia.EM_ATENDIMENTO
+        );
+        return occurrenceRepository.findByStatusInOrderByDataHoraAberturaDesc(regulacao);
+    }
+
+    /**
+     * Busca ocorrências por tipo (telefone, nome, logradouro) para consultas no TARM.
+     */
+    public List<Occurrence> buscar(String tipo, String query) {
+        if (query == null || query.isBlank()) {
+            return listarAtivas();
+        }
+        String cleanQuery = query.trim();
+        if ("telefone".equalsIgnoreCase(tipo)) {
+            String digits = cleanQuery.replaceAll("[^0-9]", "");
+            return occurrenceRepository.findByTelefone(digits.isEmpty() ? cleanQuery : digits);
+        } else if ("nome".equalsIgnoreCase(tipo)) {
+            return occurrenceRepository.findByNomeSolicitante(cleanQuery);
+        } else if ("logradouro".equalsIgnoreCase(tipo)) {
+            return occurrenceRepository.findByLogradouro(cleanQuery);
+        }
+        return occurrenceRepository.findAllByOrderByDataHoraAberturaDesc();
+    }
+
+    /**
+     * Busca ocorrência pelo ID (ou número de emergência).
      */
     public Occurrence buscarPorId(String id) {
         return occurrenceRepository.findById(id)
+                .or(() -> occurrenceRepository.findAll().stream()
+                        .filter(o -> id.equals(o.getNumeroEmergencia()) || id.equals(o.getId()))
+                        .findFirst())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
     }
 

@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.UsuarioCRU;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.UsuarioCRURepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,6 +27,9 @@ public class JwtFilter extends OncePerRequestFilter {
 
     @Autowired
     private SocorristaRepository socorristaRepository;
+
+    @Autowired
+    private UsuarioCRURepository usuarioCRURepository;
 
     @Override
     protected void doFilterInternal(
@@ -50,13 +55,14 @@ public class JwtFilter extends OncePerRequestFilter {
         String token = recuperarToken(request);
 
         if (token != null) {
-            String CPF = tokenService.validarToken(token);
+            String subject = tokenService.validarToken(token);
 
-            if (CPF != null &&
+            if (subject != null &&
                     SecurityContextHolder.getContext().getAuthentication() == null) {
 
+                // 1. Tenta autenticar como Socorrista (Mobile - subject é CPF)
                 Socorrista socorrista = socorristaRepository
-                        .findByCPF(CPF)
+                        .findByCPF(subject)
                         .orElse(null);
 
                 if (socorrista != null) {
@@ -72,6 +78,26 @@ public class JwtFilter extends OncePerRequestFilter {
                     SecurityContextHolder
                             .getContext()
                             .setAuthentication(authentication);
+                } else {
+                    // 2. Tenta autenticar como UsuarioCRU (Web - subject é Email)
+                    UsuarioCRU usuarioCRU = usuarioCRURepository
+                            .findByEmail(subject)
+                            .orElse(null);
+
+                    if (usuarioCRU != null) {
+                        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                                usuarioCRU,
+                                null,
+                                usuarioCRU.getAuthorities());
+
+                        authentication.setDetails(
+                                new WebAuthenticationDetailsSource()
+                                        .buildDetails(request));
+
+                        SecurityContextHolder
+                                .getContext()
+                                .setAuthentication(authentication);
+                    }
                 }
             }
         }

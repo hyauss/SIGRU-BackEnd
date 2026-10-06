@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.AmbulanceUpdateDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.execoesEspecificas.cpfInvalidoException;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
@@ -129,19 +130,22 @@ public class AmbulanceService {
     }
 
     public Ambulance patch(String placa, AmbulanceUpdateDTO dto) {
-    Ambulance ambulance = ambulanceRepository.findByplaca(placa);
-            if(ambulance == null){
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Ambulância não encontrada");
-    }
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+        if (ambulance == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
+        }
 
-    if (dto.status() != null) {
-        ambulance.setStatus(dto.status());
-    }
-    
-    if (dto.occurrenceId() != null) {
-        ambulance.setOccurrenceId(dto.occurrenceId());
-    }
+        if (dto.status() != null) {
+            ambulance.setStatus(dto.status());
+            if (dto.status() == AmbulanceStatus.available) {
+                ambulance.setOccurrenceId(null);
+            }
+        }
 
-    return ambulanceRepository.save(ambulance);
-}
+        if (dto.occurrenceId() != null) {
+            ambulance.setOccurrenceId(dto.occurrenceId().isBlank() ? null : dto.occurrenceId());
+        }
+
+        return ambulanceRepository.save(ambulance);
+    }
 }

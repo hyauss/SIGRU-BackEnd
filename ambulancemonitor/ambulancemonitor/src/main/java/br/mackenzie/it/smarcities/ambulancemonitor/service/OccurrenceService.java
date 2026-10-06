@@ -217,6 +217,23 @@ public class OccurrenceService {
             occurrence.setObservations(dto.observations());
         }
 
+        if (dto.cancelamento() != null) {
+            occurrence.setCancelamento(dto.cancelamento());
+            occurrence.setStatus(StatusOcorrencia.CANCELADA);
+            occurrence.setOccurrenceType("CANCELLED");
+
+            ambulance.setOccurrenceId(null);
+            ambulance.setStatus(AmbulanceStatus.available);
+            ambulanceRepository.save(ambulance);
+        } else if (dto.status() == StatusOcorrencia.CANCELADA) {
+            occurrence.setStatus(StatusOcorrencia.CANCELADA);
+            occurrence.setOccurrenceType("CANCELLED");
+
+            ambulance.setOccurrenceId(null);
+            ambulance.setStatus(AmbulanceStatus.available);
+            ambulanceRepository.save(ambulance);
+        }
+
         return occurrenceRepository.save(occurrence);
     }
 

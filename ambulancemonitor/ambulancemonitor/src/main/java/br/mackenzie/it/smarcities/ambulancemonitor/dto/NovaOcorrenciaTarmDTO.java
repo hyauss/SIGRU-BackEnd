@@ -2,6 +2,7 @@ package br.mackenzie.it.smarcities.ambulancemonitor.dto;
 
 import java.util.Map;
 
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Cancelamento;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Localizacao;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Solicitante;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
@@ -13,6 +14,9 @@ public class NovaOcorrenciaTarmDTO {
     private Solicitante solicitante;
     private Localizacao localizacao;
     private TriagemTarm triagemTarm;
+
+    // Campo para verificar se é cancelamento
+    private Cancelamento cancelamento;
 
     // Campos planos opcionais (para aceitar tanto JSON aninhado quanto plano do front-end)
     private String nomeSolicitante;
@@ -367,4 +371,13 @@ public class NovaOcorrenciaTarmDTO {
     public void setRespostasEspecificas(Map<String, Object> respostasEspecificas) {
         this.respostasEspecificas = respostasEspecificas;
     }
+
+    public Cancelamento getCancelamento() {
+        return cancelamento;
+    }
+
+    public void setCancelamento(Cancelamento cancelamento) {
+        this.cancelamento = cancelamento;
+    }
+
 }

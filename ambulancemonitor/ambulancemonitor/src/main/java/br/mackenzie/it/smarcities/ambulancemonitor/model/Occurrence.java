@@ -53,6 +53,9 @@ public class Occurrence {
     private String hospital;
     private String hospitalLocation;
 
+    // -- CAMPO PARA VERIFICAR SE É UM CANCELAMENTO
+    private Cancelamento cancelamento;
+
     public Occurrence() {
     }
 
@@ -299,4 +302,13 @@ public class Occurrence {
         }
         return this.atendimentoMovel;
     }
+
+    // -- GETTER E SETTER DO CANCELAMENTO
+    public Cancelamento getCancelamento() {
+        return cancelamento;
+    }
+
+    public void setCancelamento(Cancelamento cancelamento) {
+        this.cancelamento = cancelamento;
+}
 }

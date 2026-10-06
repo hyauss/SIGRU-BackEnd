@@ -2,6 +2,7 @@ package br.mackenzie.it.smarcities.ambulancemonitor.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -107,7 +108,14 @@ public class OccurrenceService {
         String cleanQuery = query.trim();
         if ("telefone".equalsIgnoreCase(tipo)) {
             String digits = cleanQuery.replaceAll("[^0-9]", "");
-            return occurrenceRepository.findByTelefone(digits.isEmpty() ? cleanQuery : digits);
+            if (!digits.isEmpty()) {
+                // Intercala os dígitos com \D* para aceitar qualquer caractere de máscara (parênteses, espaços, traços)
+                // Exemplo: "11987654321" ou "(11) 98765-4321" geram "1\D*1\D*9\D*8..."
+                // que casa tanto com dados formatados quanto sem formatação no MongoDB
+                String regex = String.join("\\D*", digits.split(""));
+                return occurrenceRepository.findByTelefone(regex);
+            }
+            return occurrenceRepository.findByTelefone(Pattern.quote(cleanQuery));
         } else if ("nome".equalsIgnoreCase(tipo)) {
             return occurrenceRepository.findByNomeSolicitante(cleanQuery);
         } else if ("logradouro".equalsIgnoreCase(tipo)) {

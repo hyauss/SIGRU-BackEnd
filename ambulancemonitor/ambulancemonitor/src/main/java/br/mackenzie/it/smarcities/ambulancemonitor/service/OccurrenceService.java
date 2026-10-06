@@ -40,17 +40,20 @@ public class OccurrenceService {
         occurrence.setSolicitante(dto.getSolicitante());
         occurrence.setLocalizacao(dto.getLocalizacao());
         occurrence.setTriagemTarm(dto.getTriagemTarm());
+        occurrence.setCancelamento(dto.getCancelamento());
 
         // Define o status inicial dependendo do tipo da ligação
-        String tipo = dto.getTipoLigacao() != null ? dto.getTipoLigacao().toUpperCase() : "";
-        if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO")) {
-            occurrence.setStatus(StatusOcorrencia.FINALIZADA);
-        } else if (tipo.contains("DESISTÊNCIA") || tipo.contains("DESISTENCIA")) {
+        if (dto.getCancelamento() != null) {
             occurrence.setStatus(StatusOcorrencia.CANCELADA);
-        } else if (tipo.contains("ATENDIMENTO") || tipo.contains("AMV")) {
-            occurrence.setStatus(StatusOcorrencia.EM_REGULACAO);
         } else {
-            occurrence.setStatus(StatusOcorrencia.ABERTA);
+            String tipo = dto.getTipoLigacao() != null ? dto.getTipoLigacao().toUpperCase() : "";
+            if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO") || tipo.contains("COBRANÇA") || tipo.contains("DESISTÊNCIA")) {
+                occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+            } else if (tipo.contains("ATENDIMENTO") || tipo.contains("AMV")) {
+                occurrence.setStatus(StatusOcorrencia.EM_REGULACAO);
+            } else {
+                occurrence.setStatus(StatusOcorrencia.ABERTA);
+            }
         }
 
         return occurrenceRepository.save(occurrence);

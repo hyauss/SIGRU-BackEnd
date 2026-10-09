@@ -9,5 +9,6 @@ public enum StatusOcorrencia {
     EM_TRANSPORTE,
     NO_HOSPITAL,
     FINALIZADA,
-    CANCELADA
+    CANCELADA,
+    ATENDIMENTO_REALIZADO,
 }

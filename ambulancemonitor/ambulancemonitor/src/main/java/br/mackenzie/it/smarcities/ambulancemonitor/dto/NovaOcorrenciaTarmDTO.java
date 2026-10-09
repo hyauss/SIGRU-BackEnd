@@ -51,6 +51,8 @@ public class NovaOcorrenciaTarmDTO {
     private String queixasAdicionais;
     private Map<String, Object> respostasEspecificas;
 
+    private String ocorrenciaAssociadaId;
+
     public NovaOcorrenciaTarmDTO() {
     }
 
@@ -378,6 +380,14 @@ public class NovaOcorrenciaTarmDTO {
 
     public void setCancelamento(Cancelamento cancelamento) {
         this.cancelamento = cancelamento;
+    }
+
+    public String getOcorrenciaAssociadaId() {
+        return ocorrenciaAssociadaId;
+    }
+
+    public void setOcorrenciaAssociadaId(String ocorrenciaAssociadaId) {
+        this.ocorrenciaAssociadaId = ocorrenciaAssociadaId;
     }
 
 }

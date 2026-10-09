@@ -1,9 +1,11 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -13,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.interfaces.DecodedJWT;
@@ -24,6 +28,8 @@ import br.mackenzie.it.smarcities.ambulancemonitor.model.RegulacaoMedica;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Despacho;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.StatusOcorrencia;
 import br.mackenzie.it.smarcities.ambulancemonitor.service.OccurrenceService;
+import br.mackenzie.it.smarcities.ambulancemonitor.service.TokenService;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
@@ -33,11 +39,15 @@ public class OccurrenceController {
     @Autowired
     private OccurrenceService occurrenceService;
 
+    @Autowired
+    private TokenService tokenService;
+
     // --- ENDPOINTS WEB (TARM, MÉDICO REGULADOR, RÁDIO OPERADOR) ---
 
     @PostMapping
-    public ResponseEntity<Occurrence> criar(@RequestBody NovaOcorrenciaTarmDTO dto) {
-        return ResponseEntity.ok(occurrenceService.criarOcorrenciaTarm(dto));
+    public ResponseEntity<Occurrence> criar(@RequestBody NovaOcorrenciaTarmDTO dto, HttpServletRequest request) {
+        String usuarioId = obterUsuarioIdAutenticado(request);
+        return ResponseEntity.ok(occurrenceService.criarOcorrenciaTarm(dto, usuarioId) );
     }
 
     @GetMapping
@@ -105,5 +115,57 @@ public class OccurrenceController {
         return ResponseEntity.ok(
             occurrenceService.patch(placa, dto)
         );
+    }
+
+    @PostMapping("/reservar-id")
+    public ResponseEntity<Map<String, String>> reservarId(HttpServletRequest request) {
+        String usuarioId = obterUsuarioIdAutenticado(request);
+
+        return ResponseEntity.ok(occurrenceService.reservarId(usuarioId));
+    }
+
+    private String obterUsuarioIdAutenticado(HttpServletRequest request) {
+        String authorization = request.getHeader("Authorization");
+
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Token não informado"
+            );
+        }
+
+        String token = authorization.substring(7);
+
+        var decoded = tokenService.validarEObterToken(token);
+
+        if (decoded == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Token inválido ou expirado"
+            );
+        }
+
+        String usuarioId = decoded.getClaim("id").asString();
+
+        if (usuarioId == null || usuarioId.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuário não identificado"
+            );
+        }
+
+        return usuarioId;
+    }
+
+    @DeleteMapping("/reservar-id/{id}")
+    public ResponseEntity<Void> descartarId(
+            @PathVariable String id,
+            HttpServletRequest request
+    ) {
+        String usuarioId = obterUsuarioIdAutenticado(request);
+
+        occurrenceService.descartarId(id, usuarioId);
+
+        return ResponseEntity.noContent().build();
     }
 }

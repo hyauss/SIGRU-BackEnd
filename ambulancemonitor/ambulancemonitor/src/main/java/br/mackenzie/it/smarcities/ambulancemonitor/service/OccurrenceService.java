@@ -6,7 +6,11 @@ import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
+import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +39,8 @@ public class OccurrenceService {
     private final AmbulanceRepository ambulanceRepository;
     private final CruWebSocketHandler cruWebSocketHandler;
     private final ObjectMapper objectMapper;
+    private final ConcurrentMap<String, String> idsReservados = new ConcurrentHashMap<>();
+    private final Object bloqueioRegistro = new Object();
 
     public OccurrenceService(OccurrenceRepository occurrenceRepository, AmbulanceRepository ambulanceRepository, CruWebSocketHandler cruWebSocketHandler, ObjectMapper objectMapper) {
         this.occurrenceRepository = occurrenceRepository;
@@ -46,8 +52,38 @@ public class OccurrenceService {
     /**
      * Cria uma nova ocorrência vinda da interface Web do TARM.
      */
-    public Occurrence criarOcorrenciaTarm(NovaOcorrenciaTarmDTO dto) {
+    public Occurrence criarOcorrenciaTarm(NovaOcorrenciaTarmDTO dto, String usuarioId) {
+        synchronized (bloqueioRegistro) {
+            return criarOcorrenciaTarmInterno(dto, usuarioId);
+        }
+    }
+
+    private Occurrence criarOcorrenciaTarmInterno(NovaOcorrenciaTarmDTO dto, String usuarioId) {
         Occurrence occurrence = new Occurrence();
+        String id = dto.getId();
+
+        if (id == null || id.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "O ID da ocorrência é obrigatório"
+            );
+        }
+
+        if (!usuarioId.equals(idsReservados.get(id))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "ID não reservado ou não pertence ao usuário"
+            );
+        }
+
+        if (occurrenceRepository.existsById(id)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Já existe uma ocorrência com esse ID"
+            );
+        }
+
+        occurrence.setId(id);
         occurrence.setDataHoraAbertura(LocalDateTime.now());
         occurrence.setOccurrenceType("NEW");
         occurrence.setTipoLigacao(dto.getTipoLigacao());
@@ -153,6 +189,8 @@ public class OccurrenceService {
         }
 
         Occurrence salva = occurrenceRepository.save(occurrence);
+
+        idsReservados.remove(id, usuarioId);
 
         if (tipo.contains("DESISTÊNCIA") || tipo.contains("DESISTENCIA")) {
             Occurrence original = buscarPorId(salva.getOcorrenciaAssociadaId());
@@ -373,6 +411,9 @@ public class OccurrenceService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
     }
 
+    /**
+     * Cria uma atualização com os dados da cobrança.
+     */
     private AtualizacaoOcorrencia criarAtualizacaoCobranca(TriagemTarm triagem) {
         if (triagem == null) {
             return null;
@@ -403,6 +444,9 @@ public class OccurrenceService {
         );
     }
 
+    /**
+     * Adiciona campos preenchidos à lista de atualizações.
+     */
     private void adicionarCampo(
             List<CampoAtualizado> campos,
             String nomeCampo,
@@ -413,6 +457,9 @@ public class OccurrenceService {
         }
     }
 
+    /**
+     * Notifica a desistência de uma ocorrência via WebSocket.
+     */
     private void notificarDesistencia(Occurrence original, String motivo) {
         try {
             String apelido = original.getTriagemTarm() != null
@@ -442,6 +489,50 @@ public class OccurrenceService {
             System.out.println(
                     "[WS CRU] Erro ao notificar desistência: " + e.getMessage()
             );
+        }
+    }
+
+    /**
+     * Reserva um ID e número de emergência para uma nova ocorrência.
+     */
+    public Map<String, String> reservarId(String usuarioId) {
+        synchronized (bloqueioRegistro) {
+            String id;
+            String numero;
+
+            do {
+                id = new ObjectId().toHexString();
+                numero = id.substring(id.length() - 8).toUpperCase();
+            } while (
+                occurrenceRepository.existsById(id) ||
+                idsReservados.containsKey(id) ||
+                numeroJaUtilizado(numero) ||
+                numeroReservado(numero)
+            );
+
+            idsReservados.put(id, usuarioId);
+
+            return Map.of(
+                "id", id,
+                "numeroEmergencia", numero
+            );
+        }
+    }
+
+    private boolean numeroJaUtilizado(String numero) {
+        return occurrenceRepository.findAll().stream()
+                .anyMatch(o -> numero.equalsIgnoreCase(o.getNumeroEmergencia()));
+    }
+
+    private boolean numeroReservado(String numero) {
+        return idsReservados.keySet().stream()
+                .anyMatch(id -> id.substring(id.length() - 8)
+                        .equalsIgnoreCase(numero));
+    }
+
+    public void descartarId(String id, String usuarioId) {
+        synchronized (bloqueioRegistro) {
+            idsReservados.remove(id, usuarioId);
         }
     }
 }

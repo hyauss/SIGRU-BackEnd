@@ -11,4 +11,5 @@ public enum StatusOcorrencia {
     FINALIZADA,
     CANCELADA,
     ATENDIMENTO_REALIZADO,
+    DESISTENCIA,
 }

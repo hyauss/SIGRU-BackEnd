@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.NovaOcorrenciaTarmDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.OccurrenceDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
@@ -30,10 +33,14 @@ public class OccurrenceService {
 
     private final OccurrenceRepository occurrenceRepository;
     private final AmbulanceRepository ambulanceRepository;
+    private final CruWebSocketHandler cruWebSocketHandler;
+    private final ObjectMapper objectMapper;
 
-    public OccurrenceService(OccurrenceRepository occurrenceRepository, AmbulanceRepository ambulanceRepository) {
+    public OccurrenceService(OccurrenceRepository occurrenceRepository, AmbulanceRepository ambulanceRepository, CruWebSocketHandler cruWebSocketHandler, ObjectMapper objectMapper) {
         this.occurrenceRepository = occurrenceRepository;
         this.ambulanceRepository = ambulanceRepository;
+        this.cruWebSocketHandler = cruWebSocketHandler;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -70,7 +77,7 @@ public class OccurrenceService {
 
             Occurrence original = buscarPorId(idAssociado);
 
-            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO) {
+            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO || original.getStatus() == StatusOcorrencia.DESISTENCIA) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Não é possível registrar cobrança para uma ocorrência encerrada"
@@ -91,8 +98,53 @@ public class OccurrenceService {
             original.setHasCobranca(true);
 
             occurrenceRepository.save(original);
+        
+        } else if (tipo.contains("DESISTÊNCIA") || tipo.contains("DESISTENCIA")) {
 
-        } else if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO") || tipo.contains("DESISTÊNCIA")) {
+            occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+            occurrence.setDataHoraFechamento(LocalDateTime.now());
+
+            String motivo = dto.getMotivoDesistencia();
+
+            if (motivo == null || motivo.isBlank()) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "O motivo da desistência é obrigatório"
+                );
+            }
+
+            occurrence.setMotivoDesistencia(motivo.trim());
+
+            String idAssociado = dto.getOcorrenciaAssociadaId();
+
+            if (idAssociado == null || idAssociado.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Uma desistência precisa estar associada a uma ocorrência"
+                );
+            }
+
+            Occurrence original = buscarPorId(idAssociado);
+
+            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.DESISTENCIA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Não é possível registrar desistência para uma ocorrência encerrada"
+                );
+            }
+
+            occurrence.setMotivoDesistencia(dto.getMotivoDesistencia().trim());
+
+            occurrence.setOcorrenciaAssociadaId(original.getId());
+            
+            original.setMotivoDesistencia(motivo.trim());
+
+            original.setStatus(StatusOcorrencia.DESISTENCIA);
+            original.setDataHoraFechamento(LocalDateTime.now());
+
+            occurrenceRepository.save(original);
+
+        } else if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO")) {
             occurrence.setStatus(StatusOcorrencia.FINALIZADA);
         } else if (tipo.contains("ATENDIMENTO") || tipo.contains("AMV")) {
             occurrence.setStatus(StatusOcorrencia.EM_REGULACAO);
@@ -100,7 +152,14 @@ public class OccurrenceService {
             occurrence.setStatus(StatusOcorrencia.ABERTA);
         }
 
-        return occurrenceRepository.save(occurrence);
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        if (tipo.contains("DESISTÊNCIA") || tipo.contains("DESISTENCIA")) {
+            Occurrence original = buscarPorId(salva.getOcorrenciaAssociadaId());
+            notificarDesistencia(original, salva.getMotivoDesistencia());
+        }
+
+        return salva;
     }
 
     /**
@@ -117,7 +176,7 @@ public class OccurrenceService {
      * Lista todas as ocorrências ativas (não encerradas).
      */
     public List<Occurrence> listarAtivas() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO);
         return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
     }
 
@@ -125,8 +184,8 @@ public class OccurrenceService {
      * Lista histórico de ocorrências encerradas (Finalizadas ou Canceladas).
      */
     public List<Occurrence> listarHistorico() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA);
-        return occurrenceRepository.findByStatusInOrderByDataHoraAberturaDesc(encerradas);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO);
+        return occurrenceRepository.findByStatusInOrderByDataHoraFechamentoDesc(encerradas);
     }
 
     /**
@@ -351,6 +410,38 @@ public class OccurrenceService {
 
         if (valor != null && !valor.isBlank()) {
             campos.add(new CampoAtualizado(nomeCampo, valor));
+        }
+    }
+
+    private void notificarDesistencia(Occurrence original, String motivo) {
+        try {
+            String apelido = original.getTriagemTarm() != null
+                    ? original.getTriagemTarm().getApelido()
+                    : null;
+
+            if (apelido == null || apelido.isBlank()) {
+                apelido = original.getEmergencyMotive();
+            }
+
+            if (apelido == null || apelido.isBlank()) {
+                apelido = "Não informado";
+            }
+
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+            mensagem.put("tipo", "DESISTENCIA");
+            mensagem.put("ocorrenciaOriginalId", original.getId());
+            mensagem.put("solicitacaoCancelada", apelido);
+            mensagem.put("dataHora", original.getDataHoraAbertura() != null ? original.getDataHoraAbertura().toString() : null);
+            mensagem.put("motivoCancelamento", motivo);
+
+            cruWebSocketHandler.notificarDesistencia(
+                    objectMapper.writeValueAsString(mensagem)
+            );
+
+        } catch (Exception e) {
+            System.out.println(
+                    "[WS CRU] Erro ao notificar desistência: " + e.getMessage()
+            );
         }
     }
 }

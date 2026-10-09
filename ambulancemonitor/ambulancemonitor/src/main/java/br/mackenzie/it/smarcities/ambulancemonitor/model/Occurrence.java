@@ -18,6 +18,7 @@ public class Occurrence {
 
     // Metadados e Ciclo de Vida da Ocorrência
     private LocalDateTime dataHoraAbertura;
+    private LocalDateTime dataHoraFechamento;
     private StatusOcorrencia status;
     private String tipoLigacao; // ATENDIMENTO, TROTE, ENGANO, DESISTENCIA, COBRANCA, etc.
 
@@ -65,6 +66,9 @@ public class Occurrence {
 
     // -- Indica que a ocorrência recebeu uma cobrança
     private boolean hasCobranca = false;
+
+    // -- Campo do motivo da desistência
+    private String motivoDesistencia;
 
     public Occurrence() {
     }
@@ -344,5 +348,21 @@ public class Occurrence {
 
     public void setHasCobranca(boolean hasCobranca) {
         this.hasCobranca = hasCobranca;
+    }
+
+    public String getMotivoDesistencia() {
+        return motivoDesistencia;
+    }
+
+    public void setMotivoDesistencia(String motivoDesistencia) {
+        this.motivoDesistencia = motivoDesistencia;
+    }
+
+    public LocalDateTime getDataHoraFechamento() {
+        return dataHoraFechamento;
+    }
+
+    public void setDataHoraFechamento(LocalDateTime dataHoraFechamento) {
+        this.dataHoraFechamento = dataHoraFechamento;
     }
 }

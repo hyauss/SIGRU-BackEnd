@@ -1,0 +1,103 @@
+package br.mackenzie.it.smarcities.ambulancemonitor.websocket;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+@Component
+public class CruWebSocketHandler extends TextWebSocketHandler {
+
+    // Usuário -> sessões WebSocket abertas
+    private final Map<String, Set<WebSocketSession>> sessions =
+            new ConcurrentHashMap<>();
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) {
+
+        String usuarioId =
+                (String) session.getAttributes().get("usuarioId");
+
+        sessions.computeIfAbsent(
+                usuarioId,
+                id -> ConcurrentHashMap.newKeySet()
+        ).add(session);
+
+        System.out.println("[WS CRU] Usuário conectado: " + usuarioId);
+    }
+
+    @Override
+    public void afterConnectionClosed(
+            WebSocketSession session,
+            CloseStatus status) {
+
+        String usuarioId =
+                (String) session.getAttributes().get("usuarioId");
+
+        if (usuarioId != null) {
+            Set<WebSocketSession> conexoes = sessions.get(usuarioId);
+
+            if (conexoes != null) {
+                conexoes.remove(session);
+
+                if (conexoes.isEmpty()) {
+                    sessions.remove(usuarioId, conexoes);
+                }
+            }
+        }
+    }
+
+    // Enviar notificação para um usuário específico
+    public void sendToUser(String usuarioId, String mensagem) {
+
+        Set<WebSocketSession> conexoes = sessions.get(usuarioId);
+
+        if (conexoes == null) {
+            return;
+        }
+
+        for (WebSocketSession session : conexoes) {
+            enviarMensagem(session, mensagem);
+        }
+    }
+
+    // Enviar notificação para todos os Médicos Reguladores e Rádio Operadores
+    public void notificarDesistencia(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    private void enviarMensagem(
+            WebSocketSession session,
+            String mensagem) {
+
+        if (session.isOpen()) {
+            try {
+                synchronized (session) {
+                    session.sendMessage(new TextMessage(mensagem));
+                }
+            } catch (Exception e) {
+                System.out.println(
+                        "[WS CRU] Erro ao enviar mensagem: "
+                                + e.getMessage());
+            }
+        }
+    }
+}

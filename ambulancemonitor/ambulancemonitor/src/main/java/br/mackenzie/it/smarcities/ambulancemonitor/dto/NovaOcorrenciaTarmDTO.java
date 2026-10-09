@@ -53,6 +53,8 @@ public class NovaOcorrenciaTarmDTO {
 
     private String ocorrenciaAssociadaId;
 
+    private String motivoDesistencia;
+
     public NovaOcorrenciaTarmDTO() {
     }
 
@@ -388,6 +390,14 @@ public class NovaOcorrenciaTarmDTO {
 
     public void setOcorrenciaAssociadaId(String ocorrenciaAssociadaId) {
         this.ocorrenciaAssociadaId = ocorrenciaAssociadaId;
+    }
+
+    public String getMotivoDesistencia() {
+        return motivoDesistencia;
+    }
+
+    public void setMotivoDesistencia(String motivoDesistencia) {
+        this.motivoDesistencia = motivoDesistencia;
     }
 
 }

@@ -3,6 +3,7 @@ package br.mackenzie.it.smarcities.ambulancemonitor.model;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -55,6 +56,15 @@ public class Occurrence {
 
     // -- CAMPO PARA VERIFICAR SE É UM CANCELAMENTO
     private Cancelamento cancelamento;
+
+    // -- Ocorrência original associada a uma cobrança
+    private String ocorrenciaAssociadaId;
+
+    // -- Histórico de atualizações recebidas
+    private List<AtualizacaoOcorrencia> atualizacoes = new ArrayList<>();
+
+    // -- Indica que a ocorrência recebeu uma cobrança
+    private boolean hasCobranca = false;
 
     public Occurrence() {
     }
@@ -310,5 +320,29 @@ public class Occurrence {
 
     public void setCancelamento(Cancelamento cancelamento) {
         this.cancelamento = cancelamento;
-}
+    }
+
+    public String getOcorrenciaAssociadaId() {
+        return ocorrenciaAssociadaId;
+    }
+
+    public void setOcorrenciaAssociadaId(String ocorrenciaAssociadaId) {
+        this.ocorrenciaAssociadaId = ocorrenciaAssociadaId;
+    }
+
+    public List<AtualizacaoOcorrencia> getAtualizacoes() {
+        return atualizacoes;
+    }
+
+    public void setAtualizacoes(List<AtualizacaoOcorrencia> atualizacoes) {
+        this.atualizacoes = atualizacoes;
+    }
+
+    public boolean isHasCobranca() {
+        return hasCobranca;
+    }
+
+    public void setHasCobranca(boolean hasCobranca) {
+        this.hasCobranca = hasCobranca;
+    }
 }

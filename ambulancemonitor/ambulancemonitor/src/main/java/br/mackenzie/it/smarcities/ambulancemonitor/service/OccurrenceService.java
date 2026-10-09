@@ -3,6 +3,9 @@ package br.mackenzie.it.smarcities.ambulancemonitor.service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,9 @@ import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.StatusOcorrencia;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.AtualizacaoOcorrencia;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.CampoAtualizado;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
 
 @Service
 public class OccurrenceService {
@@ -43,18 +49,55 @@ public class OccurrenceService {
         occurrence.setTriagemTarm(dto.getTriagemTarm());
         occurrence.setCancelamento(dto.getCancelamento());
 
-        // Define o status inicial dependendo do tipo da ligação
+        String tipo = dto.getTipoLigacao() != null ? dto.getTipoLigacao().toUpperCase() : "";
+
         if (dto.getCancelamento() != null) {
+            // Se for cancelamento, seta o status como cancelada
             occurrence.setStatus(StatusOcorrencia.CANCELADA);
-        } else {
-            String tipo = dto.getTipoLigacao() != null ? dto.getTipoLigacao().toUpperCase() : "";
-            if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO") || tipo.contains("COBRANÇA") || tipo.contains("DESISTÊNCIA")) {
-                occurrence.setStatus(StatusOcorrencia.FINALIZADA);
-            } else if (tipo.contains("ATENDIMENTO") || tipo.contains("AMV")) {
-                occurrence.setStatus(StatusOcorrencia.EM_REGULACAO);
-            } else {
-                occurrence.setStatus(StatusOcorrencia.ABERTA);
+        } else if (tipo.contains("COBRANÇA") || tipo.contains("COBRANCA")) {
+            // Se for cobrança seta o status para finalizada
+            occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+
+            // Recupera emergência que está sendo cobrada
+            String idAssociado = dto.getOcorrenciaAssociadaId();
+
+            if (idAssociado == null || idAssociado.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Uma cobrança precisa estar associada a uma ocorrência"
+                );
             }
+
+            Occurrence original = buscarPorId(idAssociado);
+
+            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Não é possível registrar cobrança para uma ocorrência encerrada"
+                );
+            }
+
+            occurrence.setOcorrenciaAssociadaId(original.getId());
+
+            AtualizacaoOcorrencia atualizacao = criarAtualizacaoCobranca(dto.getTriagemTarm());
+
+            if (atualizacao != null) {
+                if (original.getAtualizacoes() == null) {
+                    original.setAtualizacoes(new ArrayList<>());
+                }
+                original.getAtualizacoes().add(atualizacao);
+            }
+
+            original.setHasCobranca(true);
+
+            occurrenceRepository.save(original);
+
+        } else if (tipo.contains("TROTE") || tipo.contains("ENGANO") || tipo.contains("INFORMAÇÕES") || tipo.contains("ORIENTAÇÃO") || tipo.contains("DESISTÊNCIA")) {
+            occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+        } else if (tipo.contains("ATENDIMENTO") || tipo.contains("AMV")) {
+            occurrence.setStatus(StatusOcorrencia.EM_REGULACAO);
+        } else {
+            occurrence.setStatus(StatusOcorrencia.ABERTA);
         }
 
         return occurrenceRepository.save(occurrence);
@@ -269,5 +312,45 @@ public class OccurrenceService {
         // 4. Busca a ocorrência pelo ID extraído
         return occurrenceRepository.findById(occurrenceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
+    }
+
+    private AtualizacaoOcorrencia criarAtualizacaoCobranca(TriagemTarm triagem) {
+        if (triagem == null) {
+            return null;
+        }
+
+        List<CampoAtualizado> campos = new ArrayList<>();
+
+        adicionarCampo(campos, "triagemTarm.falaDoPaciente", triagem.getFalaDoPaciente());
+        adicionarCampo(campos, "triagemTarm.consegueFalar", triagem.getConsegueFalar());
+        adicionarCampo(campos, "triagemTarm.mexeOsBracos", triagem.getMexeOsBracos());
+        adicionarCampo(campos, "triagemTarm.mexeAsPernas", triagem.getMexeAsPernas());
+        adicionarCampo(campos, "triagemTarm.respiracaoPaciente", triagem.getRespiracaoPaciente());
+        adicionarCampo(campos, "triagemTarm.estaComFaltaDeAr", triagem.getEstaComFaltaDeAr());
+        adicionarCampo(campos, "triagemTarm.corPeleNormal", triagem.getCorPeleNormal());
+        adicionarCampo(campos, "triagemTarm.peleQuenteOuFria", triagem.getPeleQuenteOuFria());
+        adicionarCampo(campos, "triagemTarm.estaSangrando", triagem.getEstaSangrando());
+        adicionarCampo(campos, "triagemTarm.quantoOndeSangrando", triagem.getQuantoOndeSangrando());
+        adicionarCampo(campos, "triagemTarm.queixasAdicionais", triagem.getQueixasAdicionais());
+
+        if (campos.isEmpty()) {
+            return null;
+        }
+
+        return new AtualizacaoOcorrencia(
+                "TARM",
+                LocalDateTime.now(),
+                campos
+        );
+    }
+
+    private void adicionarCampo(
+            List<CampoAtualizado> campos,
+            String nomeCampo,
+            String valor) {
+
+        if (valor != null && !valor.isBlank()) {
+            campos.add(new CampoAtualizado(nomeCampo, valor));
+        }
     }
 }

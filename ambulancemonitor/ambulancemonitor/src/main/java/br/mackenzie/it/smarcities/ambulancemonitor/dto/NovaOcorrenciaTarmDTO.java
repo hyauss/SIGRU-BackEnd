@@ -8,6 +8,7 @@ import br.mackenzie.it.smarcities.ambulancemonitor.model.Solicitante;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
 
 public class NovaOcorrenciaTarmDTO {
+    private String id;
 
     // Estrutura modular/aninhada
     private String tipoLigacao;
@@ -56,6 +57,14 @@ public class NovaOcorrenciaTarmDTO {
     private String motivoDesistencia;
 
     public NovaOcorrenciaTarmDTO() {
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
     }
 
     public String getTipoLigacao() {

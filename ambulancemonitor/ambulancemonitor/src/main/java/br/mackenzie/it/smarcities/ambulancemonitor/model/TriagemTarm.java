@@ -25,6 +25,7 @@ public class TriagemTarm {
     private String estaSangrando;
     private String quantoOndeSangrando;
     private String queixasAdicionais;
+    private Integer quantidadeVitimas;
 
     // Perguntas e respostas dinâmicas específicas do protocolo (RC1, RC2, RT1...)
     private Map<String, Object> respostasEspecificas = new HashMap<>();
@@ -158,6 +159,14 @@ public class TriagemTarm {
 
     public void setQueixasAdicionais(String queixasAdicionais) {
         this.queixasAdicionais = queixasAdicionais;
+    }
+
+    public Integer getQuantidadeVitimas() {
+        return quantidadeVitimas;
+    }
+
+    public void setQuantidadeVitimas(Integer quantidadeVitimas) {
+        this.quantidadeVitimas = quantidadeVitimas;
     }
 
     public Map<String, Object> getRespostasEspecificas() {

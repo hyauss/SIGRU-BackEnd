@@ -157,6 +157,21 @@ public class OccurrenceController {
         return usuarioId;
     }
 
+    @PutMapping("/{id}/cancelamento-mr")
+    public ResponseEntity<Occurrence> cancelarPeloMr(
+            @PathVariable String id,
+            @RequestBody Map<String, String> dados) {
+
+        return ResponseEntity.ok(
+            occurrenceService.cancelarPeloMr(
+                id,
+                dados.get("gravidade"),
+                dados.get("motivo"),
+                dados.get("descricao")
+            )
+        );
+    }
+
     @DeleteMapping("/reservar-id/{id}")
     public ResponseEntity<Void> descartarId(
             @PathVariable String id,

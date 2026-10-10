@@ -30,6 +30,7 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepositor
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.AtualizacaoOcorrencia;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.CampoAtualizado;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Cancelamento;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
 
 @Service
@@ -97,6 +98,7 @@ public class OccurrenceService {
         if (dto.getCancelamento() != null) {
             // Se for cancelamento, seta o status como cancelada
             occurrence.setStatus(StatusOcorrencia.CANCELADA);
+            occurrence.setDataHoraFechamento(LocalDateTime.now());
         } else if (tipo.contains("COBRANÇA") || tipo.contains("COBRANCA")) {
             // Se for cobrança seta o status para finalizada
             occurrence.setStatus(StatusOcorrencia.FINALIZADA);
@@ -222,7 +224,7 @@ public class OccurrenceService {
      * Lista histórico de ocorrências encerradas (Finalizadas ou Canceladas).
      */
     public List<Occurrence> listarHistorico() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU);
         return occurrenceRepository.findByStatusInOrderByDataHoraFechamentoDesc(encerradas);
     }
 
@@ -409,6 +411,62 @@ public class OccurrenceService {
         // 4. Busca a ocorrência pelo ID extraído
         return occurrenceRepository.findById(occurrenceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
+    }
+
+    public Occurrence cancelarPeloMr(
+        String id,
+        String gravidade,
+        String motivo,
+        String descricao) {
+
+        Occurrence occurrence = buscarPorId(id);
+
+        if (motivo == null || motivo.isBlank() ||
+                descricao == null || descricao.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Motivo e descrição são obrigatórios"
+            );
+        }
+
+        if (occurrence.getStatus() != StatusOcorrencia.EM_REGULACAO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A ocorrência não está aguardando regulação"
+            );
+        }
+
+        boolean apenasOrientacao = motivo.trim().equals(
+                "Solicitante foi apenas orientado por baixa gravidade da emergência"
+        );
+
+        occurrence.setStatus(
+                apenasOrientacao
+                        ? StatusOcorrencia.MR_ORIENTOU
+                        : StatusOcorrencia.CANCELADA
+        );
+
+        if (gravidade != null && !gravidade.isBlank()) {
+            RegulacaoMedica regulacao = occurrence.getRegulacaoMedica();
+
+            if (regulacao == null) {
+                regulacao = new RegulacaoMedica();
+            }
+
+            regulacao.setClassificacaoRisco(gravidade.toUpperCase());
+            regulacao.setPrecisaAmbulancia(false);
+
+            occurrence.setRegulacaoMedica(regulacao);
+        }
+
+        Cancelamento cancelamento = new Cancelamento();
+        cancelamento.setMotivo(motivo.trim());
+        cancelamento.setDescricao(descricao.trim());
+
+        occurrence.setCancelamento(cancelamento);
+        occurrence.setDataHoraFechamento(LocalDateTime.now());
+
+        return occurrenceRepository.save(occurrence);
     }
 
     /**

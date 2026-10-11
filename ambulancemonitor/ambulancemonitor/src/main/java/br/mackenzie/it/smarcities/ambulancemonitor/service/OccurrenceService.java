@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.AmbulanceWebSocketHandler;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.NovaOcorrenciaTarmDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.OccurrenceDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
@@ -39,14 +40,20 @@ public class OccurrenceService {
     private final OccurrenceRepository occurrenceRepository;
     private final AmbulanceRepository ambulanceRepository;
     private final CruWebSocketHandler cruWebSocketHandler;
+    private final AmbulanceWebSocketHandler ambulanceWebSocketHandler;
     private final ObjectMapper objectMapper;
     private final ConcurrentMap<String, String> idsReservados = new ConcurrentHashMap<>();
     private final Object bloqueioRegistro = new Object();
 
-    public OccurrenceService(OccurrenceRepository occurrenceRepository, AmbulanceRepository ambulanceRepository, CruWebSocketHandler cruWebSocketHandler, ObjectMapper objectMapper) {
+    public OccurrenceService(OccurrenceRepository occurrenceRepository,
+                             AmbulanceRepository ambulanceRepository,
+                             CruWebSocketHandler cruWebSocketHandler,
+                             AmbulanceWebSocketHandler ambulanceWebSocketHandler,
+                             ObjectMapper objectMapper) {
         this.occurrenceRepository = occurrenceRepository;
         this.ambulanceRepository = ambulanceRepository;
         this.cruWebSocketHandler = cruWebSocketHandler;
+        this.ambulanceWebSocketHandler = ambulanceWebSocketHandler;
         this.objectMapper = objectMapper;
     }
 
@@ -294,16 +301,111 @@ public class OccurrenceService {
     }
 
     /**
+     * Localiza a ambulância a partir do identificador recebido no despacho.
+     * O identificador pode ser:
+     * 1. A placa com prefixo de exibição (ex: "AMB-ABC1D23")
+     * 2. A placa pura (ex: "ABC1D23")
+     * 3. O ID do documento no banco
+     */
+    private Ambulance buscarAmbulanciaPorIdentificador(String identificadorAmbulancia) {
+        if (identificadorAmbulancia == null || identificadorAmbulancia.isBlank()) {
+            return null;
+        }
+
+        String textoIdentificador = identificadorAmbulancia.trim();
+        String possivelPlaca = textoIdentificador.replaceFirst("^AMB-", "").trim();
+
+        // 1. Tenta buscar pela placa sem o prefixo visual "AMB-"
+        Ambulance ambulance = ambulanceRepository.findByplaca(possivelPlaca);
+        if (ambulance != null) {
+            return ambulance;
+        }
+
+        // 2. Tenta buscar pela placa exatamente como informada
+        ambulance = ambulanceRepository.findByplaca(textoIdentificador);
+        if (ambulance != null) {
+            return ambulance;
+        }
+
+        // 3. Tenta buscar pelo ID do documento
+        return ambulanceRepository.findByid(textoIdentificador);
+    }
+
+    /**
      * Registra o despacho de ambulância (Rádio Operador no Web).
      */
     public Occurrence despachar(String id, Despacho despacho) {
         Occurrence occurrence = buscarPorId(id);
+
+        if (despacho == null || despacho.getAmbulanciaId() == null || despacho.getAmbulanciaId().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O identificador da ambulância é obrigatório para o despacho.");
+        }
+
+        String identificadorAmbulancia = despacho.getAmbulanciaId().trim();
+        Ambulance ambulance = buscarAmbulanciaPorIdentificador(identificadorAmbulancia);
+
+        if (ambulance == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância '" + identificadorAmbulancia + "' não encontrada.");
+        }
+
+        String placaAmbulancia = ambulance.getPlaca();
+
+        // 1. Verifica se a ambulância já está vinculada a outra ocorrência em seu próprio registro
+        if (ambulance.getOccurrenceId() != null && !ambulance.getOccurrenceId().isBlank() && !ambulance.getOccurrenceId().equals(occurrence.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ambulância " + placaAmbulancia + " já está vinculada a outra ocorrência em andamento.");
+        }
+
+        // 2. Verifica se a ambulância possui status diferente de 'available'
+        if (ambulance.getStatus() != null && ambulance.getStatus() != AmbulanceStatus.available) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ambulância " + placaAmbulancia + " não está disponível (status: " + ambulance.getStatus() + ").");
+        }
+
+        // 3. Verifica se existe outra ocorrência ativa no sistema já empenhada para esta ambulância
+        List<StatusOcorrencia> encerradas = List.of(
+            StatusOcorrencia.FINALIZADA,
+            StatusOcorrencia.CANCELADA,
+            StatusOcorrencia.DESISTENCIA,
+            StatusOcorrencia.ATENDIMENTO_REALIZADO,
+            StatusOcorrencia.MR_ORIENTOU
+        );
+        boolean jaEmpenhada = occurrenceRepository.findAll().stream()
+            .filter(o -> !encerradas.contains(o.getStatus()))
+            .filter(o -> !o.getId().equals(occurrence.getId()))
+            .anyMatch(o -> placaAmbulancia.equalsIgnoreCase(o.getAmbulanceID()) ||
+                           (o.getDespacho() != null && placaAmbulancia.equalsIgnoreCase(o.getDespacho().getAmbulanciaId())));
+
+        if (jaEmpenhada) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ambulância " + placaAmbulancia + " já está empenhada em outra ocorrência ativa.");
+        }
+
+        if (despacho.getHorarioDespacho() == null) {
+            despacho.setHorarioDespacho(LocalDateTime.now());
+        }
+
         occurrence.setDespacho(despacho);
         occurrence.setStatus(StatusOcorrencia.EM_ATENDIMENTO);
-        if (despacho != null && despacho.getAmbulanciaId() != null) {
-            occurrence.setAmbulanceID(despacho.getAmbulanciaId());
+        occurrence.setAmbulanceID(placaAmbulancia);
+        occurrence.setOccurrenceType("NEW");
+        if (occurrence.getTimeOfOccurrence() == null) {
+            occurrence.setTimeOfOccurrence(LocalDateTime.now().toString());
         }
-        return occurrenceRepository.save(occurrence);
+
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        // Vincula a ocorrência à ambulância no banco
+        ambulance.setOccurrenceId(salva.getId());
+        ambulanceRepository.save(ambulance);
+
+        // Notifica a ambulância em tempo real via WebSocket
+        try {
+            String jsonPayload = objectMapper.writeValueAsString(salva);
+            ambulanceWebSocketHandler.sendToAmbulance(placaAmbulancia, jsonPayload);
+            System.out.println("[WS] Notificação de despacho enviada via WebSocket para ambulância " + placaAmbulancia);
+        } catch (Exception e) {
+            System.err.println("[WS] Erro ao enviar notificação de despacho para ambulância " + placaAmbulancia + ": " + e.getMessage());
+        }
+
+        return salva;
     }
 
     /**

@@ -1,14 +1,13 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.regex.Pattern;
 import java.util.ArrayList;
-import java.util.Map;
 import java.util.LinkedHashMap;
-import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.regex.Pattern;
 
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
@@ -17,22 +16,23 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
-import br.mackenzie.it.smarcities.ambulancemonitor.websocket.AmbulanceWebSocketHandler;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.NovaOcorrenciaTarmDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.OccurrenceDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.AtendimentoMovel;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.AtualizacaoOcorrencia;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.CampoAtualizado;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Cancelamento;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Despacho;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Occurrence;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.RegulacaoMedica;
-import br.mackenzie.it.smarcities.ambulancemonitor.model.Despacho;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.StatusOcorrencia;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
-import br.mackenzie.it.smarcities.ambulancemonitor.model.AtualizacaoOcorrencia;
-import br.mackenzie.it.smarcities.ambulancemonitor.model.CampoAtualizado;
-import br.mackenzie.it.smarcities.ambulancemonitor.model.Cancelamento;
-import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.AmbulanceWebSocketHandler;
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
 
 @Service
 public class OccurrenceService {
@@ -300,6 +300,55 @@ public class OccurrenceService {
         return occurrenceRepository.save(occurrence);
     }
 
+    public Occurrence atualizarConduta(String id, OccurrenceDTO dto) {
+        Occurrence occurrence = buscarPorId(id);
+        if (dto != null && dto.conclusionType() != null && dto.hospital() != null) {
+            occurrence.setConclusionType(dto.conclusionType());
+            occurrence.setHospital(dto.hospital());
+            if (dto.hospitalLocation() != null && !dto.hospitalLocation().isBlank()) {
+                occurrence.setHospitalLocation(dto.hospitalLocation());
+            }
+
+            Occurrence salva = occurrenceRepository.save(occurrence);
+
+            // Descobre o identificador da ambulância vinculado à ocorrência
+            String identificador = salva.getAmbulanceID();
+            if (identificador == null || identificador.isBlank()) {
+                if (salva.getDespacho() != null) {
+                    identificador = salva.getDespacho().getAmbulanciaId();
+                }
+            }
+
+            if (identificador == null || identificador.isBlank()) {
+                Ambulance ambPorOcorrencia = ambulanceRepository.findAll().stream()
+                        .filter(a -> salva.getId().equals(a.getOccurrenceId()))
+                        .findFirst()
+                        .orElse(null);
+                if (ambPorOcorrencia != null) {
+                    identificador = ambPorOcorrencia.getPlaca();
+                }
+            }
+
+            if (identificador != null && !identificador.isBlank()) {
+                Ambulance ambulance = buscarAmbulanciaPorIdentificador(identificador);
+                String placaAmbulancia = (ambulance != null && ambulance.getPlaca() != null)
+                        ? ambulance.getPlaca()
+                        : identificador.replaceFirst("^AMB-", "").trim();
+
+                try {
+                    String jsonPayload = objectMapper.writeValueAsString(salva);
+                    ambulanceWebSocketHandler.sendToAmbulance(placaAmbulancia, jsonPayload);
+                    System.out.println("[WS] Notificação de conduta enviada via WebSocket para ambulância " + placaAmbulancia);
+                } catch (Exception e) {
+                    System.err.println("[WS] Erro ao enviar notificação de conduta via WebSocket para ambulância " + placaAmbulancia + ": " + e.getMessage());
+                }
+            }
+
+            return salva;
+        }
+        return occurrence;
+    }
+
     /**
      * Localiza a ambulância a partir do identificador recebido no despacho.
      * O identificador pode ser:
@@ -429,6 +478,7 @@ public class OccurrenceService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
 
         // 4. Atualiza os campos do DTO
+
         if (dto.inability() != null) {
             occurrence.setReportInability(dto.inability());
         }

@@ -1,5 +1,6 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Scanner;
 
@@ -10,10 +11,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.AmbulanceUpdateDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Occurrence;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Socorrista;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.StatusOcorrencia;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.execoesEspecificas.cpfInvalidoException;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.VictimRepository;
 
@@ -29,6 +33,9 @@ public class AmbulanceService {
 
     @Autowired
     private AmbulanceRepository ambulanceRepository;
+
+    @Autowired
+    private OccurrenceRepository occurrenceRepository;
 
     @Autowired
     private SocorristaRepository socorristaRepository;
@@ -135,17 +142,88 @@ public class AmbulanceService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
         }
 
-        if (dto.status() != null) {
-            ambulance.setStatus(dto.status());
-            if (dto.status() == AmbulanceStatus.available) {
-                ambulance.setOccurrenceId(null);
-            }
+        String occurrenceId = ambulance.getOccurrenceId();
+        if (dto.occurrenceId() != null && !dto.occurrenceId().isBlank()) {
+            occurrenceId = dto.occurrenceId();
+            ambulance.setOccurrenceId(occurrenceId);
         }
 
-        if (dto.occurrenceId() != null) {
-            ambulance.setOccurrenceId(dto.occurrenceId().isBlank() ? null : dto.occurrenceId());
+        if (dto.status() != null) {
+            AmbulanceStatus novoStatus = dto.status();
+            ambulance.setStatus(novoStatus);
+
+            // Sincroniza o status da ocorrência vinculada, se houver
+            if (occurrenceId != null && !occurrenceId.isBlank()) {
+                Occurrence occurrence = occurrenceRepository.findById(occurrenceId).orElse(null);
+                if (occurrence != null) {
+                    sincronizarStatusOcorrencia(occurrence, novoStatus);
+                    occurrenceRepository.save(occurrence);
+                }
+            }
+
+            if (novoStatus == AmbulanceStatus.available) {
+                ambulance.setOccurrenceId(null);
+            }
+        } else if (dto.occurrenceId() != null && dto.occurrenceId().isBlank()) {
+            ambulance.setOccurrenceId(null);
         }
 
         return ambulanceRepository.save(ambulance);
+    }
+
+    private void sincronizarStatusOcorrencia(Occurrence occurrence, AmbulanceStatus ambulanceStatus) {
+        List<StatusOcorrencia> statusEncerrados = List.of(
+            StatusOcorrencia.FINALIZADA,
+            StatusOcorrencia.CANCELADA,
+            StatusOcorrencia.DESISTENCIA,
+            StatusOcorrencia.MR_ORIENTOU
+        );
+
+        // Se a ocorrência já foi finalizada ou cancelada, não alteramos para status ativo
+        if (statusEncerrados.contains(occurrence.getStatus()) && ambulanceStatus != AmbulanceStatus.available) {
+            return;
+        }
+
+        switch (ambulanceStatus) {
+            case inRoute:
+            case triage:
+            case awaitingMedicalReguladtor:
+            case localTreatment:
+                occurrence.setStatus(StatusOcorrencia.EM_ATENDIMENTO);
+                occurrence.setOccurrenceType("ONGOING");
+                break;
+
+            case inHospitalRoute:
+                occurrence.setStatus(StatusOcorrencia.EM_TRANSPORTE);
+                occurrence.setOccurrenceType("ONGOING");
+                break;
+
+            case awaitinHospitalBed:
+            case caseHandover:
+                occurrence.setStatus(StatusOcorrencia.NO_HOSPITAL);
+                occurrence.setOccurrenceType("ONGOING");
+                break;
+
+            case replenishingMaterials:
+                occurrence.setStatus(StatusOcorrencia.ATENDIMENTO_REALIZADO);
+                occurrence.setOccurrenceType("COMPLETED");
+                if (occurrence.getDataHoraFechamento() == null) {
+                    occurrence.setDataHoraFechamento(LocalDateTime.now());
+                }
+                break;
+
+            case available:
+                if (!statusEncerrados.contains(occurrence.getStatus())) {
+                    occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+                    occurrence.setOccurrenceType("COMPLETED");
+                    if (occurrence.getDataHoraFechamento() == null) {
+                        occurrence.setDataHoraFechamento(LocalDateTime.now());
+                    }
+                }
+                break;
+
+            case notAvailable:
+                break;
+        }
     }
 }

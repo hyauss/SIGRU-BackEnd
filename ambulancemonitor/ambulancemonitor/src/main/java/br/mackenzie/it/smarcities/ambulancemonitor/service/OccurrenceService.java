@@ -441,7 +441,7 @@ public class OccurrenceService {
 
         Occurrence salva = occurrenceRepository.save(occurrence);
 
-        // Vincula a ocorrência à ambulância no banco
+        // Vincula a ocorrência à ambulância no banco (status da ambulância aguarda o aceite no popup mobile)
         ambulance.setOccurrenceId(salva.getId());
         ambulanceRepository.save(ambulance);
 
@@ -481,6 +481,14 @@ public class OccurrenceService {
 
         if (dto.inability() != null) {
             occurrence.setReportInability(dto.inability());
+            occurrence.setStatus(StatusOcorrencia.AGUARDANDO_DESPACHO);
+            occurrence.setAmbulanceID(null);
+            if (occurrence.getDespacho() != null) {
+                occurrence.getDespacho().setAmbulanciaId(null);
+            }
+            ambulance.setOccurrenceId(null);
+            ambulance.setStatus(AmbulanceStatus.notAvailable);
+            ambulanceRepository.save(ambulance);
         }
 
         if (dto.victims() != null) {
@@ -523,6 +531,9 @@ public class OccurrenceService {
             occurrence.setCancelamento(dto.cancelamento());
             occurrence.setStatus(StatusOcorrencia.CANCELADA);
             occurrence.setOccurrenceType("CANCELLED");
+            if (occurrence.getDataHoraFechamento() == null) {
+                occurrence.setDataHoraFechamento(LocalDateTime.now());
+            }
 
             ambulance.setOccurrenceId(null);
             ambulance.setStatus(AmbulanceStatus.available);
@@ -530,10 +541,24 @@ public class OccurrenceService {
         } else if (dto.status() == StatusOcorrencia.CANCELADA) {
             occurrence.setStatus(StatusOcorrencia.CANCELADA);
             occurrence.setOccurrenceType("CANCELLED");
+            if (occurrence.getDataHoraFechamento() == null) {
+                occurrence.setDataHoraFechamento(LocalDateTime.now());
+            }
 
             ambulance.setOccurrenceId(null);
             ambulance.setStatus(AmbulanceStatus.available);
             ambulanceRepository.save(ambulance);
+        } else if (dto.status() != null) {
+            occurrence.setStatus(dto.status());
+            if (dto.status() == StatusOcorrencia.FINALIZADA ||
+                dto.status() == StatusOcorrencia.ATENDIMENTO_REALIZADO) {
+                if (occurrence.getDataHoraFechamento() == null) {
+                    occurrence.setDataHoraFechamento(LocalDateTime.now());
+                }
+                ambulance.setOccurrenceId(null);
+                ambulance.setStatus(AmbulanceStatus.available);
+                ambulanceRepository.save(ambulance);
+            }
         }
 
         return occurrenceRepository.save(occurrence);
@@ -549,20 +574,29 @@ public class OccurrenceService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
         }
 
-        // 2. Se a ambulância está disponível, não possui ocorrência ativa em andamento
-        if (ambulance.getStatus() == AmbulanceStatus.available) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância disponível, nenhuma ocorrência em andamento");
-        }
-
-        // 3. Extrai o occurrenceId vinculado à ambulância
+        // 2. Extrai o occurrenceId vinculado à ambulância
         String occurrenceId = ambulance.getOccurrenceId();
         if (occurrenceId == null || occurrenceId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nenhuma ocorrência atribuída a esta ambulância");
         }
 
-        // 4. Busca a ocorrência pelo ID extraído
-        return occurrenceRepository.findById(occurrenceId)
+        // 3. Busca a ocorrência pelo ID extraído
+        Occurrence occurrence = occurrenceRepository.findById(occurrenceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ocorrência não encontrada"));
+
+        // 4. Se a ocorrência já estiver encerrada, não possui mais ocorrência em andamento
+        List<StatusOcorrencia> encerradas = List.of(
+            StatusOcorrencia.FINALIZADA,
+            StatusOcorrencia.CANCELADA,
+            StatusOcorrencia.DESISTENCIA,
+            StatusOcorrencia.ATENDIMENTO_REALIZADO,
+            StatusOcorrencia.MR_ORIENTOU
+        );
+        if (encerradas.contains(occurrence.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância disponível, nenhuma ocorrência em andamento");
+        }
+
+        return occurrence;
     }
 
     public Occurrence cancelarPeloMr(

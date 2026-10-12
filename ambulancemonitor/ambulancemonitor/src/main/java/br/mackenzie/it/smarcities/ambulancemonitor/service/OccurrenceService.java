@@ -441,9 +441,8 @@ public class OccurrenceService {
 
         Occurrence salva = occurrenceRepository.save(occurrence);
 
-        // Vincula a ocorrência à ambulância no banco e atualiza status da ambulância
+        // Vincula a ocorrência à ambulância no banco (status da ambulância aguarda o aceite no popup mobile)
         ambulance.setOccurrenceId(salva.getId());
-        ambulance.setStatus(AmbulanceStatus.inRoute);
         ambulanceRepository.save(ambulance);
 
         // Notifica a ambulância em tempo real via WebSocket

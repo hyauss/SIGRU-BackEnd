@@ -109,6 +109,22 @@ public class OccurrenceController {
         return ResponseEntity.ok(occurrenceService.getByPlaca(placa));
     }
 
+    
+    /**
+     * Retorna as emergências de cobrança vinculadas a uma ocorrência.
+     *
+     * @param id ID da ocorrência original.
+     * @return Lista de emergências de cobrança.
+     */
+    @GetMapping("/{id}/cobrancas")
+    public ResponseEntity<List<Occurrence>> listarCobrancas(
+            @PathVariable String id) {
+
+        return ResponseEntity.ok(
+                occurrenceService.listarCobrancas(id)
+        );
+    }
+
     @PatchMapping("/patch")
     public ResponseEntity<Occurrence> patch(
             HttpServletRequest request,

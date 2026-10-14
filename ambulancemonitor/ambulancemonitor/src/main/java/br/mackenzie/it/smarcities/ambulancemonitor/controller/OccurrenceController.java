@@ -125,6 +125,15 @@ public class OccurrenceController {
         );
     }
 
+    @GetMapping("/{id}/desistencia")
+    public ResponseEntity<Occurrence> buscarDesistencia(@PathVariable String id) {
+        Occurrence desistencia = occurrenceService.buscarDesistencia(id);
+
+        return desistencia != null
+            ? ResponseEntity.ok(desistencia)
+            : ResponseEntity.notFound().build();
+    }
+
     @PatchMapping("/patch")
     public ResponseEntity<Occurrence> patch(
             HttpServletRequest request,

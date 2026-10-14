@@ -370,6 +370,29 @@ public class OccurrenceService {
     }
 
     /**
+     * Busca a solicitação de desistência associada a uma ocorrência original.
+     *
+     * @param id ID da ocorrência original.
+     * @return Solicitação de desistência, ou null caso não exista.
+     */
+    public Occurrence buscarDesistencia(String id) {
+        buscarPorId(id);
+
+        return occurrenceRepository
+            .findByOcorrenciaAssociadaIdOrderByDataHoraAberturaDesc(id)
+            .stream()
+            .filter(occurrence -> {
+                String tipo = occurrence.getTipoLigacao();
+
+                return tipo != null &&
+                    (tipo.toUpperCase().contains("DESISTÊNCIA") ||
+                    tipo.toUpperCase().contains("DESISTENCIA"));
+            })
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
      * Localiza a ambulância a partir do identificador recebido no despacho.
      * O identificador pode ser:
      * 1. A placa com prefixo de exibição (ex: "AMB-ABC1D23")

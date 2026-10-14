@@ -22,6 +22,8 @@ public interface OccurrenceRepository extends MongoRepository<Occurrence, String
 
     List<Occurrence> findByStatusInOrderByDataHoraFechamentoDesc(List<StatusOcorrencia> statuses);
 
+    List<Occurrence> findByOcorrenciaAssociadaIdOrderByDataHoraAberturaDesc(String ocorrenciaAssociadaId);
+
     @Query("{'solicitante.telefone': {$regex: ?0, $options: 'i'}}")
     List<Occurrence> findByTelefone(String telefone);
 

@@ -350,6 +350,26 @@ public class OccurrenceService {
     }
 
     /**
+     * Lista as emergências de cobrança associadas a uma ocorrência original.
+     *
+     * @param id ID da ocorrência original.
+     * @return Lista de cobranças ordenadas pela data de abertura.
+     */
+    public List<Occurrence> listarCobrancas(String id) {
+        buscarPorId(id);
+
+        return occurrenceRepository
+            .findByOcorrenciaAssociadaIdOrderByDataHoraAberturaDesc(id)
+            .stream()
+            .filter(occurrence -> {
+                String tipo = occurrence.getTipoLigacao();
+
+                return tipo != null && (tipo.toUpperCase().contains("COBRANÇA") || tipo.toUpperCase().contains("COBRANCA"));
+            })
+            .toList();
+    }
+
+    /**
      * Localiza a ambulância a partir do identificador recebido no despacho.
      * O identificador pode ser:
      * 1. A placa com prefixo de exibição (ex: "AMB-ABC1D23")

@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 import java.util.UUID;
 
+import org.apache.catalina.manager.StatusManagerServlet;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -224,7 +225,7 @@ public class OccurrenceService {
      * Lista todas as ocorrências ativas (não encerradas).
      */
     public List<Occurrence> listarAtivas() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU);
         return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
     }
 

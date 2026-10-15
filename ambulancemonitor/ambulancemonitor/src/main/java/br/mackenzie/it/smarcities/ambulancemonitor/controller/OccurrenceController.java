@@ -82,10 +82,13 @@ public class OccurrenceController {
     }
 
     @PutMapping("/{id}/regulacao")
-    public ResponseEntity<Occurrence> atualizarRegulacao(
-            @PathVariable String id,
-            @RequestBody RegulacaoMedica regulacao) {
-        return ResponseEntity.ok(occurrenceService.atualizarRegulacaoMedica(id, regulacao));
+    public ResponseEntity<Occurrence> atualizarRegulacao(@PathVariable String id, @RequestBody RegulacaoMedica regulacao, HttpServletRequest request) {
+
+        String medicoId = obterUsuarioIdAutenticado(request);
+
+        return ResponseEntity.ok(
+            occurrenceService.atualizarRegulacaoMedica(id, regulacao, medicoId)
+        );
     }
 
     @PutMapping("/conduta/{id}")
@@ -191,15 +194,19 @@ public class OccurrenceController {
     @PutMapping("/{id}/cancelamento-mr")
     public ResponseEntity<Occurrence> cancelarPeloMr(
             @PathVariable String id,
-            @RequestBody Map<String, String> dados) {
+            @RequestBody Map<String, String> dados,
+            HttpServletRequest request) {
+
+        String medicoId = obterUsuarioIdAutenticado(request);
 
         return ResponseEntity.ok(
-            occurrenceService.cancelarPeloMr(
-                id,
-                dados.get("gravidade"),
-                dados.get("motivo"),
-                dados.get("descricao")
-            )
+                occurrenceService.cancelarPeloMr(
+                        id,
+                        dados.get("gravidade"),
+                        dados.get("motivo"),
+                        dados.get("descricao"),
+                        medicoId
+                )
         );
     }
 

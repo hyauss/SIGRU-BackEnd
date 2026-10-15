@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
+import org.apache.catalina.manager.StatusManagerServlet;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -223,7 +225,7 @@ public class OccurrenceService {
      * Lista todas as ocorrências ativas (não encerradas).
      */
     public List<Occurrence> listarAtivas() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU);
         return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
     }
 
@@ -285,18 +287,60 @@ public class OccurrenceService {
     }
 
     /**
-     * Atualiza a regulação médica (Médico Regulador no Web).
+     * Atualiza a regulação médica de uma ocorrência.
+     *
+     * Registra automaticamente o identificador da regulação,
+     * o médico responsável e o horário de início.
+     *
+     * @param id ID da ocorrência.
+     * @param dados Dados da regulação enviados pelo frontend.
+     * @param medicoId ID do médico autenticado.
+     * @return Ocorrência atualizada.
      */
-    public Occurrence atualizarRegulacaoMedica(String id, RegulacaoMedica regulacao) {
+    public Occurrence atualizarRegulacaoMedica(
+            String id,
+            RegulacaoMedica dados,
+            String medicoId) {
+
         Occurrence occurrence = buscarPorId(id);
-        occurrence.setRegulacaoMedica(regulacao);
-        if (regulacao != null) {
-            if (regulacao.isPrecisaAmbulancia()) {
-                occurrence.setStatus(StatusOcorrencia.AGUARDANDO_DESPACHO);
-            } else {
-                occurrence.setStatus(StatusOcorrencia.FINALIZADA);
-            }
+
+        if (dados == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Os dados da regulação são obrigatórios"
+            );
         }
+
+        RegulacaoMedica regulacao = occurrence.getRegulacaoMedica();
+
+        if (regulacao == null) {
+            regulacao = new RegulacaoMedica();
+        }
+
+        if (regulacao.getId() == null || regulacao.getId().isBlank()) {
+            regulacao.setId(UUID.randomUUID().toString());
+        }
+
+        if (regulacao.getMedicoId() == null || regulacao.getMedicoId().isBlank()) {
+            regulacao.setMedicoId(medicoId);
+        }
+
+        if (regulacao.getInicio() == null) {
+            regulacao.setInicio(LocalDateTime.now());
+        }
+
+        regulacao.setClassificacaoRisco(dados.getClassificacaoRisco());
+        regulacao.setPrecisaAmbulancia(dados.isPrecisaAmbulancia());
+        regulacao.setTipoAmbulancia(dados.getTipoAmbulancia());
+
+        occurrence.setRegulacaoMedica(regulacao);
+
+        if (regulacao.isPrecisaAmbulancia()) {
+            occurrence.setStatus(StatusOcorrencia.AGUARDANDO_DESPACHO);
+        } else {
+            occurrence.setStatus(StatusOcorrencia.FINALIZADA);
+        }
+
         return occurrenceRepository.save(occurrence);
     }
 
@@ -646,7 +690,8 @@ public class OccurrenceService {
         String id,
         String gravidade,
         String motivo,
-        String descricao) {
+        String descricao,
+        String medicoId) {
 
         Occurrence occurrence = buscarPorId(id);
 
@@ -682,8 +727,21 @@ public class OccurrenceService {
                 regulacao = new RegulacaoMedica();
             }
 
+            if (regulacao.getId() == null || regulacao.getId().isBlank()) {
+                regulacao.setId(UUID.randomUUID().toString());
+            }
+
+            if (regulacao.getMedicoId() == null || regulacao.getMedicoId().isBlank()) {
+                regulacao.setMedicoId(medicoId);
+            }
+
+            if (regulacao.getInicio() == null) {
+                regulacao.setInicio(LocalDateTime.now());
+            }
+
             regulacao.setClassificacaoRisco(gravidade.toUpperCase());
             regulacao.setPrecisaAmbulancia(false);
+            regulacao.setTipoAmbulancia(null);
 
             occurrence.setRegulacaoMedica(regulacao);
         }

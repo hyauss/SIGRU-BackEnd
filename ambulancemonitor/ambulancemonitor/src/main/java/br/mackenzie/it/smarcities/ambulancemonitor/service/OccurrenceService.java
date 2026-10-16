@@ -35,6 +35,8 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepositor
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.websocket.AmbulanceWebSocketHandler;
 import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.Hospital;
+import br.mackenzie.it.smarcities.ambulancemonitor.repository.HospitalRepository;
 
 @Service
 public class OccurrenceService {
@@ -45,15 +47,18 @@ public class OccurrenceService {
     private final AmbulanceWebSocketHandler ambulanceWebSocketHandler;
     private final ObjectMapper objectMapper;
     private final ConcurrentMap<String, String> idsReservados = new ConcurrentHashMap<>();
+    private final HospitalRepository hospitalRepository;
     private final Object bloqueioRegistro = new Object();
 
     public OccurrenceService(OccurrenceRepository occurrenceRepository,
                              AmbulanceRepository ambulanceRepository,
+                             HospitalRepository hospitalRepository,
                              CruWebSocketHandler cruWebSocketHandler,
                              AmbulanceWebSocketHandler ambulanceWebSocketHandler,
                              ObjectMapper objectMapper) {
         this.occurrenceRepository = occurrenceRepository;
         this.ambulanceRepository = ambulanceRepository;
+        this.hospitalRepository = hospitalRepository;
         this.cruWebSocketHandler = cruWebSocketHandler;
         this.ambulanceWebSocketHandler = ambulanceWebSocketHandler;
         this.objectMapper = objectMapper;
@@ -346,51 +351,128 @@ public class OccurrenceService {
 
     public Occurrence atualizarConduta(String id, OccurrenceDTO dto) {
         Occurrence occurrence = buscarPorId(id);
-        if (dto != null && dto.conclusionType() != null && dto.hospital() != null) {
-            occurrence.setConclusionType(dto.conclusionType());
-            occurrence.setHospital(dto.hospital());
-            if (dto.hospitalLocation() != null && !dto.hospitalLocation().isBlank()) {
-                occurrence.setHospitalLocation(dto.hospitalLocation());
-            }
 
-            Occurrence salva = occurrenceRepository.save(occurrence);
-
-            // Descobre o identificador da ambulância vinculado à ocorrência
-            String identificador = salva.getAmbulanceID();
-            if (identificador == null || identificador.isBlank()) {
-                if (salva.getDespacho() != null) {
-                    identificador = salva.getDespacho().getAmbulanciaId();
-                }
-            }
-
-            if (identificador == null || identificador.isBlank()) {
-                Ambulance ambPorOcorrencia = ambulanceRepository.findAll().stream()
-                        .filter(a -> salva.getId().equals(a.getOccurrenceId()))
-                        .findFirst()
-                        .orElse(null);
-                if (ambPorOcorrencia != null) {
-                    identificador = ambPorOcorrencia.getPlaca();
-                }
-            }
-
-            if (identificador != null && !identificador.isBlank()) {
-                Ambulance ambulance = buscarAmbulanciaPorIdentificador(identificador);
-                String placaAmbulancia = (ambulance != null && ambulance.getPlaca() != null)
-                        ? ambulance.getPlaca()
-                        : identificador.replaceFirst("^AMB-", "").trim();
-
-                try {
-                    String jsonPayload = objectMapper.writeValueAsString(salva);
-                    ambulanceWebSocketHandler.sendToAmbulance(placaAmbulancia, jsonPayload);
-                    System.out.println("[WS] Notificação de conduta enviada via WebSocket para ambulância " + placaAmbulancia);
-                } catch (Exception e) {
-                    System.err.println("[WS] Erro ao enviar notificação de conduta via WebSocket para ambulância " + placaAmbulancia + ": " + e.getMessage());
-                }
-            }
-
-            return salva;
+        // Impede definir uma segunda conduta.
+        if (occurrence.getConclusionType() != null && !occurrence.getConclusionType().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A conduta desta ocorrência já foi definida"
+            );
         }
-        return occurrence;
+
+        if (dto == null || dto.conclusionType() == null || dto.conclusionType().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A conduta é obrigatória"
+            );
+        }
+
+        String conduta = dto.conclusionType().trim();
+
+        boolean transporteImediato = conduta.equals("Transporte imediato - Vaga normal") ||
+                conduta.equals("Transporte imediato - Vaga zero");
+
+        boolean tratamentoLocal = conduta.equals("Tratamento no local");
+
+        if (!transporteImediato && !tratamentoLocal) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Conduta inválida"
+            );
+        }
+
+        if (transporteImediato) {
+            if (dto.hospital() == null || dto.hospital().isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "O hospital é obrigatório para transporte imediato"
+                );
+            }
+
+            Hospital hospital = hospitalRepository.findById(dto.hospital())
+                    .filter(Hospital::isAtivo)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Hospital não encontrado ou inativo"
+                    ));
+
+            Hospital.Endereco endereco = hospital.getEndereco();
+
+            if (endereco == null || endereco.getLogradouro() == null ||
+                    endereco.getMunicipio() == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "O hospital não possui endereço cadastrado"
+                );
+            }
+
+            String localizacao = String.join(", ",
+                    endereco.getLogradouro(),
+                    endereco.getNumero() != null ? endereco.getNumero() : "S/N",
+                    endereco.getBairro() != null ? endereco.getBairro() : "",
+                    endereco.getMunicipio(),
+                    endereco.getEstado() != null ? endereco.getEstado() : ""
+            );
+
+            occurrence.setHospital(hospital.getNome());
+            occurrence.setHospitalLocation(localizacao);
+        } else {
+            occurrence.setHospital(null);
+            occurrence.setHospitalLocation(null);
+        }
+
+        occurrence.setConclusionType(conduta);
+
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        // Descobre o identificador da ambulância vinculado à ocorrência.
+        String identificador = salva.getAmbulanceID();
+
+        if (identificador == null || identificador.isBlank()) {
+            if (salva.getDespacho() != null) {
+                identificador = salva.getDespacho().getAmbulanciaId();
+            }
+        }
+
+        if (identificador == null || identificador.isBlank()) {
+            Ambulance ambPorOcorrencia = ambulanceRepository.findAll().stream()
+                    .filter(a -> salva.getId().equals(a.getOccurrenceId()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (ambPorOcorrencia != null) {
+                identificador = ambPorOcorrencia.getPlaca();
+            }
+        }
+
+        if (identificador != null && !identificador.isBlank()) {
+            Ambulance ambulance = buscarAmbulanciaPorIdentificador(identificador);
+
+            String placaAmbulancia = (ambulance != null && ambulance.getPlaca() != null)
+                    ? ambulance.getPlaca()
+                    : identificador.replaceFirst("^AMB-", "").trim();
+
+            try {
+                String jsonPayload = objectMapper.writeValueAsString(salva);
+
+                ambulanceWebSocketHandler.sendToAmbulance(
+                        placaAmbulancia,
+                        jsonPayload
+                );
+
+                System.out.println(
+                        "[WS] Notificação de conduta enviada via WebSocket para ambulância "
+                        + placaAmbulancia
+                );
+            } catch (Exception e) {
+                System.err.println(
+                        "[WS] Erro ao enviar notificação de conduta via WebSocket para ambulância "
+                        + placaAmbulancia + ": " + e.getMessage()
+                );
+            }
+        }
+
+        return salva;
     }
 
     /**

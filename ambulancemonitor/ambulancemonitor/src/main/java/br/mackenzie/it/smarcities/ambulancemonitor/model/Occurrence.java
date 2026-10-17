@@ -70,6 +70,9 @@ public class Occurrence {
     // -- Campo do motivo da desistência
     private String motivoDesistencia;
 
+    // Indica se a equipe da ambulância concluiu a triagem
+    private boolean triageCompleted = false;
+
     public Occurrence() {
     }
 
@@ -364,5 +367,13 @@ public class Occurrence {
 
     public void setDataHoraFechamento(LocalDateTime dataHoraFechamento) {
         this.dataHoraFechamento = dataHoraFechamento;
+    }
+
+    public boolean isTriageCompleted() {
+        return triageCompleted;
+    }
+
+    public void setTriageCompleted(boolean triageCompleted) {
+        this.triageCompleted = triageCompleted;
     }
 }

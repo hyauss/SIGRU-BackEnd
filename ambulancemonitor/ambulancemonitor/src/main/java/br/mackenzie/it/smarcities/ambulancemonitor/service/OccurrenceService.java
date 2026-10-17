@@ -381,6 +381,68 @@ public class OccurrenceService {
 
         boolean tratamentoLocal = conduta.equals("Tratamento no local");
 
+        List<Map<String, Object>> vitimas = occurrence.getVictims();
+
+        if (vitimas == null || vitimas.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "A ocorrência não possui pacientes cadastrados"
+            );
+        }
+
+        List<String> idsSelecionados = dto.pacientesParaTransporte() != null
+                ? dto.pacientesParaTransporte()
+                : List.of();
+
+        if (transporteImediato && idsSelecionados.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Selecione pelo menos um paciente para transporte"
+            );
+        }
+
+        List<String> idsValidos = vitimas.stream()
+                .map(paciente -> paciente.get("id"))
+                .filter(java.util.Objects::nonNull)
+                .map(Object::toString)
+                .toList();
+
+        if (idsSelecionados.stream().distinct().count() != idsSelecionados.size()
+                || !idsValidos.containsAll(idsSelecionados)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "A seleção contém pacientes inválidos ou duplicados"
+            );
+        }
+
+        List<Map<String, Object>> vitimasAtualizadas = new ArrayList<>();
+
+        for (int i = 0; i < vitimas.size(); i++) {
+            Map<String, Object> pacienteAtualizado =
+                    new LinkedHashMap<>(vitimas.get(i));
+
+            String pacienteId = pacienteAtualizado.get("id") != null
+                    ? pacienteAtualizado.get("id").toString()
+                    : null;
+
+            String nome = pacienteAtualizado.get("name") != null
+                    ? pacienteAtualizado.get("name").toString().trim()
+                    : "";
+
+            if (nome.isBlank()) {
+                pacienteAtualizado.put("name", "Paciente " + (i + 1));
+            }
+
+            boolean precisaHospital = transporteImediato
+                    && idsSelecionados.contains(pacienteId);
+
+            pacienteAtualizado.put("needsHospital", precisaHospital);
+            vitimasAtualizadas.add(pacienteAtualizado);
+        }
+
+        occurrence.setVictims(vitimasAtualizadas);
+
+
         if (!transporteImediato && !tratamentoLocal) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

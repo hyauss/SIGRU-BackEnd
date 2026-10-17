@@ -22,5 +22,6 @@ public record OccurrenceDTO(
     String observations,
     Cancelamento cancelamento,
     StatusOcorrencia status,
-    Boolean triageCompleted
+    Boolean triageCompleted,
+    List<String> pacientesParaTransporte
 ) {}

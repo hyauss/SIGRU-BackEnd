@@ -352,6 +352,13 @@ public class OccurrenceService {
     public Occurrence atualizarConduta(String id, OccurrenceDTO dto) {
         Occurrence occurrence = buscarPorId(id);
 
+        if (!occurrence.isTriageCompleted()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A conduta só pode ser definida após a conclusão da triagem"
+            );
+        }
+
         // Impede definir uma segunda conduta.
         if (occurrence.getConclusionType() != null && !occurrence.getConclusionType().isBlank()) {
             throw new ResponseStatusException(
@@ -664,6 +671,24 @@ public class OccurrenceService {
             occurrence.setVictims(dto.victims());
         }
 
+        // Registra a conclusão da triagem realizada pela ambulância.
+        boolean triagemConcluidaAgora = false;
+
+        if (Boolean.TRUE.equals(dto.triageCompleted())
+                && !occurrence.isTriageCompleted()) {
+
+            if (occurrence.getConclusionType() != null
+                    && !occurrence.getConclusionType().isBlank()) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A conduta médica já foi definida"
+                );
+            }
+
+            occurrence.setTriageCompleted(true);
+            triagemConcluidaAgora = true;
+        }
+
         if (dto.conclusionType() != null) {
             occurrence.setConclusionType(dto.conclusionType());
         }
@@ -730,7 +755,31 @@ public class OccurrenceService {
             }
         }
 
-        return occurrenceRepository.save(occurrence);
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        if (triagemConcluidaAgora) {
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+                mensagem.put("tipo", "TRIAGEM_CONCLUIDA");
+                mensagem.put("ocorrenciaId", salva.getId());
+                mensagem.put("triageCompleted", true);
+
+                cruWebSocketHandler.notificarTriagemConcluida(
+                    objectMapper.writeValueAsString(mensagem)
+                );
+
+                System.out.println(
+                    "[WS CRU] Triagem concluída na ocorrência " + salva.getId()
+                );
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao notificar triagem concluída: "
+                        + e.getMessage()
+                );
+            }
+        }
+
+        return salva;
     }
 
     /**

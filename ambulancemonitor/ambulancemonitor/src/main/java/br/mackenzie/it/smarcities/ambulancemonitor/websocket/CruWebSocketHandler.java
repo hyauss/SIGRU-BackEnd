@@ -84,6 +84,25 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /**
+     * Notifica os Médicos Reguladores quando a equipe da ambulância
+     * conclui a triagem de uma ocorrência.
+     *
+     * @param mensagem JSON com os dados da ocorrência.
+     */
+    public void notificarTriagemConcluida(String mensagem) {
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
     private void enviarMensagem(
             WebSocketSession session,
             String mensagem) {

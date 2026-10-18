@@ -103,6 +103,29 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /**
+     * Notifica a CRU quando uma ambulância relata risco
+     * durante o atendimento de uma ocorrência.
+     *
+     * @param mensagem JSON contendo os dados do risco relatado.
+     */
+    public void notificarRiscoRelatado(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
     private void enviarMensagem(
             WebSocketSession session,
             String mensagem) {

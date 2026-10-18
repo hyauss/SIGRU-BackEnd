@@ -28,6 +28,7 @@ import br.mackenzie.it.smarcities.ambulancemonitor.model.Cancelamento;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Despacho;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Occurrence;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.RegulacaoMedica;
+import br.mackenzie.it.smarcities.ambulancemonitor.model.RiscoRelatado;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.TriagemTarm;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.AmbulanceStatus;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Enums.StatusOcorrencia;
@@ -129,7 +130,7 @@ public class OccurrenceService {
 
             Occurrence original = buscarPorId(idAssociado);
 
-            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO || original.getStatus() == StatusOcorrencia.DESISTENCIA) {
+            if (original.getStatus() == StatusOcorrencia.FINALIZADA || original.getStatus() == StatusOcorrencia.CANCELADA || original.getStatus() == StatusOcorrencia.ATENDIMENTO_REALIZADO || original.getStatus() == StatusOcorrencia.DESISTENCIA || original.getStatus() == StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Não é possível registrar cobrança para uma ocorrência encerrada"
@@ -230,7 +231,7 @@ public class OccurrenceService {
      * Lista todas as ocorrências ativas (não encerradas).
      */
     public List<Occurrence> listarAtivas() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO);
         return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
     }
 
@@ -238,7 +239,7 @@ public class OccurrenceService {
      * Lista histórico de ocorrências encerradas (Finalizadas ou Canceladas).
      */
     public List<Occurrence> listarHistorico() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO);
         return occurrenceRepository.findByStatusInOrderByDataHoraFechamentoDesc(encerradas);
     }
 
@@ -249,7 +250,8 @@ public class OccurrenceService {
         List<StatusOcorrencia> regulacao = List.of(
             StatusOcorrencia.EM_REGULACAO,
             StatusOcorrencia.AGUARDANDO_DESPACHO,
-            StatusOcorrencia.EM_ATENDIMENTO
+            StatusOcorrencia.EM_ATENDIMENTO,
+            StatusOcorrencia.RISCO_RELATADO
         );
         return occurrenceRepository.findByStatusInOrderByDataHoraAberturaDesc(regulacao);
     }
@@ -653,7 +655,8 @@ public class OccurrenceService {
             StatusOcorrencia.CANCELADA,
             StatusOcorrencia.DESISTENCIA,
             StatusOcorrencia.ATENDIMENTO_REALIZADO,
-            StatusOcorrencia.MR_ORIENTOU
+            StatusOcorrencia.MR_ORIENTOU,
+            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO
         );
         boolean jaEmpenhada = occurrenceRepository.findAll().stream()
             .filter(o -> !encerradas.contains(o.getStatus()))
@@ -717,16 +720,51 @@ public class OccurrenceService {
 
         // 4. Atualiza os campos do DTO
 
+        boolean riscoRelatadoAgora = false;
+
+        if (dto.inability() != null && dto.status() != null && dto.status() != StatusOcorrencia.RISCO_RELATADO) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "O relato de risco não pode alterar o status para outro valor"
+            );
+        }
+
         if (dto.inability() != null) {
-            occurrence.setReportInability(dto.inability());
-            occurrence.setStatus(StatusOcorrencia.AGUARDANDO_DESPACHO);
+
+            String relato = dto.inability().trim();
+
+            if (relato.isBlank()) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "O relato do risco é obrigatório"
+                );
+            }
+
+            if (occurrence.getStatus() != StatusOcorrencia.EM_ATENDIMENTO) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A ocorrência não está em atendimento"
+                );
+            }
+
+            occurrence.setReportInability(relato);
+
+            RiscoRelatado risco = new RiscoRelatado();
+            risco.setDataHoraRelato(LocalDateTime.now());
+
+            occurrence.setRiscoRelatado(risco);
+            occurrence.setStatus(StatusOcorrencia.RISCO_RELATADO);
+
             occurrence.setAmbulanceID(null);
+
             if (occurrence.getDespacho() != null) {
                 occurrence.getDespacho().setAmbulanciaId(null);
             }
+
             ambulance.setOccurrenceId(null);
-            ambulance.setStatus(AmbulanceStatus.notAvailable);
-            ambulanceRepository.save(ambulance);
+            ambulance.setStatus(AmbulanceStatus.available);
+
+            riscoRelatadoAgora = true;
         }
 
         if (dto.victims() != null) {
@@ -819,6 +857,32 @@ public class OccurrenceService {
 
         Occurrence salva = occurrenceRepository.save(occurrence);
 
+        if (riscoRelatadoAgora) {
+            ambulanceRepository.save(ambulance);
+
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+
+                mensagem.put("tipo", "RISCO_RELATADO");
+                mensagem.put("ocorrenciaId", salva.getId());
+                mensagem.put("numeroEmergencia", salva.getNumeroEmergencia());
+                mensagem.put("relato", salva.getReportInability());
+                mensagem.put(
+                    "dataHoraRelato",
+                    salva.getRiscoRelatado().getDataHoraRelato().toString()
+                );
+
+                cruWebSocketHandler.notificarRiscoRelatado(
+                    objectMapper.writeValueAsString(mensagem)
+                );
+
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao notificar risco relatado: " + e.getMessage()
+                );
+            }
+        }
+
         if (triagemConcluidaAgora) {
             try {
                 Map<String, Object> mensagem = new LinkedHashMap<>();
@@ -870,7 +934,8 @@ public class OccurrenceService {
             StatusOcorrencia.CANCELADA,
             StatusOcorrencia.DESISTENCIA,
             StatusOcorrencia.ATENDIMENTO_REALIZADO,
-            StatusOcorrencia.MR_ORIENTOU
+            StatusOcorrencia.MR_ORIENTOU,
+            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO
         );
         if (encerradas.contains(occurrence.getStatus())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância disponível, nenhuma ocorrência em andamento");
@@ -993,6 +1058,59 @@ public class OccurrenceService {
         if (valor != null && !valor.isBlank()) {
             campos.add(new CampoAtualizado(nomeCampo, valor));
         }
+    }
+
+    /**
+     * Registra o acionamento de outro órgão após um risco relatado
+     * pela equipe da ambulância e encerra a ocorrência.
+     *
+     * @param id ID da ocorrência.
+     * @param orgaoAcionado Órgão responsável pelo atendimento.
+     * @param retornoOrgao Retorno informado pelo órgão acionado.
+     * @return Ocorrência encerrada.
+     */
+    public Occurrence finalizarRiscoRelatado(
+            String id,
+            String orgaoAcionado,
+            String retornoOrgao) {
+
+        Occurrence occurrence = buscarPorId(id);
+
+        if (occurrence.getStatus() != StatusOcorrencia.RISCO_RELATADO) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A ocorrência não possui um risco relatado pendente"
+            );
+        }
+
+        if (orgaoAcionado == null || orgaoAcionado.isBlank()
+                || retornoOrgao == null || retornoOrgao.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "O órgão acionado e o retorno são obrigatórios"
+            );
+        }
+
+        RiscoRelatado risco = occurrence.getRiscoRelatado();
+
+        if (risco == null) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Os dados do risco relatado não foram encontrados"
+            );
+        }
+
+        LocalDateTime agora = LocalDateTime.now();
+
+        risco.setOrgaoAcionado(orgaoAcionado.trim());
+        risco.setRetornoOrgao(retornoOrgao.trim());
+        risco.setDataHoraEncerramento(agora);
+
+        occurrence.setRiscoRelatado(risco);
+        occurrence.setStatus(StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO);
+        occurrence.setDataHoraFechamento(agora);
+
+        return occurrenceRepository.save(occurrence);
     }
 
     /**

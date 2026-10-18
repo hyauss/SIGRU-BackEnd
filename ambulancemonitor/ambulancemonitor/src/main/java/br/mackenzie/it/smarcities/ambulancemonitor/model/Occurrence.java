@@ -76,6 +76,9 @@ public class Occurrence {
     // Indica se a equipe da ambulância concluiu a triagem
     private boolean triageCompleted = false;
 
+    // Risco relatado
+    private RiscoRelatado riscoRelatado;
+
     public Occurrence() {
     }
 
@@ -386,5 +389,13 @@ public class Occurrence {
 
     public void setHorarioPassagemCaso(LocalDateTime horarioPassagemCaso) {
         this.horarioPassagemCaso = horarioPassagemCaso;
+    }
+
+    public RiscoRelatado getRiscoRelatado() {
+        return riscoRelatado;
+    }
+
+    public void setRiscoRelatado(RiscoRelatado riscoRelatado) {
+        this.riscoRelatado = riscoRelatado;
     }
 }

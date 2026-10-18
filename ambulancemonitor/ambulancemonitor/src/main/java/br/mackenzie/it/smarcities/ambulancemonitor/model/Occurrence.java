@@ -40,6 +40,9 @@ public class Occurrence {
     // 6. Bloco do Atendimento Móvel (Mobile/Ambulância)
     private AtendimentoMovel atendimentoMovel;
 
+    // Horário da passagem do caso
+    private LocalDateTime horarioPassagemCaso;
+
     // --- CAMPOS DE COMPATIBILIDADE COM O APP MOBILE ---
     // Mantidos para garantir 100% de retrocompatibilidade com o app da ambulância
     private String reportInability;
@@ -375,5 +378,13 @@ public class Occurrence {
 
     public void setTriageCompleted(boolean triageCompleted) {
         this.triageCompleted = triageCompleted;
+    }
+
+    public LocalDateTime getHorarioPassagemCaso() {
+        return horarioPassagemCaso;
+    }
+
+    public void setHorarioPassagemCaso(LocalDateTime horarioPassagemCaso) {
+        this.horarioPassagemCaso = horarioPassagemCaso;
     }
 }

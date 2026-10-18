@@ -151,6 +151,50 @@ public class OccurrenceController {
         );
     }
 
+    /**
+     * Registra a finalização da passagem do caso no hospital.
+     *
+     * @param request Requisição autenticada da ambulância.
+     * @return Ocorrência atualizada.
+     */
+    @PatchMapping("/passagem-caso")
+    public ResponseEntity<Occurrence> finalizarPassagemCaso(
+            HttpServletRequest request) {
+
+        String authorization = request.getHeader("Authorization");
+
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Token não informado"
+            );
+        }
+
+        var decoded = tokenService.validarEObterToken(
+            authorization.substring(7)
+        );
+
+        if (decoded == null) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Token inválido ou expirado"
+            );
+        }
+
+        String placa = decoded.getClaim("ambulancePlate").asString();
+
+        if (placa == null || placa.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Ambulância não identificada"
+            );
+        }
+
+        return ResponseEntity.ok(
+            occurrenceService.finalizarPassagemCaso(placa)
+        );
+    }
+
     @PostMapping("/reservar-id")
     public ResponseEntity<Map<String, String>> reservarId(HttpServletRequest request) {
         String usuarioId = obterUsuarioIdAutenticado(request);

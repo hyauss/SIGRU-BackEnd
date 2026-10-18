@@ -996,6 +996,42 @@ public class OccurrenceService {
     }
 
     /**
+     * Registra a data e hora da finalização da passagem do caso
+     * no hospital pela equipe da ambulância.
+     *
+     * @param placa Placa da ambulância autenticada.
+     * @return Ocorrência atualizada.
+     */
+    public Occurrence finalizarPassagemCaso(String placa) {
+        Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+
+        if (ambulance == null) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Ambulância não encontrada"
+            );
+        }
+
+        String occurrenceId = ambulance.getOccurrenceId();
+
+        if (occurrenceId == null || occurrenceId.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Nenhuma ocorrência vinculada à ambulância"
+            );
+        }
+
+        Occurrence occurrence = buscarPorId(occurrenceId);
+
+        if (occurrence.getHorarioPassagemCaso() == null) {
+            occurrence.setHorarioPassagemCaso(LocalDateTime.now());
+            occurrence = occurrenceRepository.save(occurrence);
+        }
+
+        return occurrence;
+    }
+
+    /**
      * Notifica a desistência de uma ocorrência via WebSocket.
      */
     private void notificarDesistencia(Occurrence original, String motivo) {

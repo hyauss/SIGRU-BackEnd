@@ -1,13 +1,17 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.service;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.mackenzie.it.smarcities.ambulancemonitor.dto.AmbulanceUpdateDTO;
 import br.mackenzie.it.smarcities.ambulancemonitor.model.Ambulance;
@@ -20,6 +24,8 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.AmbulanceRepositor
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.VictimRepository;
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
+import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
 
 @Service
 public class AmbulanceService {
@@ -42,6 +48,9 @@ public class AmbulanceService {
 
     @Autowired
     private VictimRepository victimRepository;
+
+    @Autowired
+    private CruWebSocketHandler cruWebSocketHandler;
 
     public AmbulanceService() {
     }
@@ -168,7 +177,32 @@ public class AmbulanceService {
             ambulance.setOccurrenceId(null);
         }
 
-        return ambulanceRepository.save(ambulance);
+        Ambulance salva = ambulanceRepository.save(ambulance);
+
+        if (dto.status() == AmbulanceStatus.awaitingRadioOperator
+                && occurrenceId != null
+                && !occurrenceId.isBlank()) {
+
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+
+                mensagem.put("tipo", "AGUARDANDO_LIBERACAO_RO");
+                mensagem.put("ocorrenciaId", occurrenceId);
+                mensagem.put("placaAmbulancia", salva.getPlaca());
+                mensagem.put("statusAmbulancia", salva.getStatus().name());
+
+                cruWebSocketHandler.notificarAguardandoLiberacaoRo(
+                    new ObjectMapper().writeValueAsString(mensagem)
+                );
+
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao notificar RO: " + e.getMessage()
+                );
+            }
+        }
+
+        return salva;
     }
 
     private void sincronizarStatusOcorrencia(Occurrence occurrence, AmbulanceStatus ambulanceStatus) {
@@ -204,12 +238,16 @@ public class AmbulanceService {
                 occurrence.setOccurrenceType("ONGOING");
                 break;
 
+            case awaitingRadioOperator:
+                // A equipe concluiu o atendimento e aguarda liberação do RO.
+                // A ocorrência permanece ativa.
+                occurrence.setStatus(StatusOcorrencia.EM_ATENDIMENTO);
+                occurrence.setOccurrenceType("ONGOING");
+                break;
+
             case replenishingMaterials:
-                occurrence.setStatus(StatusOcorrencia.ATENDIMENTO_REALIZADO);
-                occurrence.setOccurrenceType("COMPLETED");
-                if (occurrence.getDataHoraFechamento() == null) {
-                    occurrence.setDataHoraFechamento(LocalDateTime.now());
-                }
+                // O reabastecimento não finaliza a ocorrência.
+                // A transição para AGUARDANDO_FINALIZACAO será feita pelo RO.
                 break;
 
             case available:

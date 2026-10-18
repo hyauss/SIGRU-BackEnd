@@ -13,4 +13,6 @@ public enum StatusOcorrencia {
     ATENDIMENTO_REALIZADO,
     DESISTENCIA,
     MR_ORIENTOU,
+    RISCO_RELATADO,
+    ATENDIDO_POR_OUTRO_ORGAO,
 }

@@ -195,6 +195,32 @@ public class OccurrenceController {
         );
     }
 
+    /**
+     * Finaliza uma ocorrência com risco relatado após o registro
+     * do acionamento de outro órgão pelo Médico Regulador.
+     *
+     * @param id ID da ocorrência.
+     * @param dados Órgão acionado e retorno recebido.
+     * @param request Requisição autenticada.
+     * @return Ocorrência atualizada.
+     */
+    @PatchMapping("/{id}/risco-relatado/finalizar")
+    public ResponseEntity<Occurrence> finalizarRiscoRelatado(
+            @PathVariable String id,
+            @RequestBody Map<String, String> dados,
+            HttpServletRequest request) {
+
+        obterUsuarioIdAutenticado(request);
+
+        return ResponseEntity.ok(
+            occurrenceService.finalizarRiscoRelatado(
+                id,
+                dados.get("orgaoAcionado"),
+                dados.get("retornoOrgao")
+            )
+        );
+    }
+
     @PostMapping("/reservar-id")
     public ResponseEntity<Map<String, String>> reservarId(HttpServletRequest request) {
         String usuarioId = obterUsuarioIdAutenticado(request);

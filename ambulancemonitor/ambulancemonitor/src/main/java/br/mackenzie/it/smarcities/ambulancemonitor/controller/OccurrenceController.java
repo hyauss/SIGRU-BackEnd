@@ -291,4 +291,35 @@ public class OccurrenceController {
 
         return ResponseEntity.noContent().build();
     }
+
+    /**
+     * Confirma a liberação da ambulância pelo Rádio Operador.
+     */
+    @PatchMapping("/{id}/liberar-ambulancia")
+    public ResponseEntity<Occurrence> liberarAmbulanciaPeloRo(
+            @PathVariable String id,
+            HttpServletRequest request) {
+
+        obterUsuarioIdAutenticado(request);
+
+        return ResponseEntity.ok(
+            occurrenceService.liberarAmbulanciaPeloRo(id)
+        );
+    }
+
+    /**
+     * Finaliza a ocorrência pelo Médico Regulador,
+     * independentemente do status da ambulância.
+     */
+    @PatchMapping("/{id}/finalizar-atendimento")
+    public ResponseEntity<Occurrence> finalizarAtendimentoPeloMr(
+            @PathVariable String id,
+            HttpServletRequest request) {
+
+        obterUsuarioIdAutenticado(request);
+
+        return ResponseEntity.ok(
+            occurrenceService.finalizarAtendimentoPeloMr(id)
+        );
+    }
 }

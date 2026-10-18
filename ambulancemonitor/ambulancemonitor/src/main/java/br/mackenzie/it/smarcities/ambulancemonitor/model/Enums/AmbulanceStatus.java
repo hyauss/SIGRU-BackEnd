@@ -10,5 +10,6 @@ public enum AmbulanceStatus {
     inHospitalRoute,
     awaitinHospitalBed,
     caseHandover,
+    awaitingRadioOperator,
     replenishingMaterials
 }

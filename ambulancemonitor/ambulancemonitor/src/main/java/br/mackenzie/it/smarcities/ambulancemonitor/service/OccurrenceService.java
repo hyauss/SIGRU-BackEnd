@@ -251,9 +251,12 @@ public class OccurrenceService {
             StatusOcorrencia.EM_REGULACAO,
             StatusOcorrencia.AGUARDANDO_DESPACHO,
             StatusOcorrencia.EM_ATENDIMENTO,
-            StatusOcorrencia.RISCO_RELATADO
+            StatusOcorrencia.RISCO_RELATADO,
+            StatusOcorrencia.AGUARDANDO_FINALIZACAO
         );
-        return occurrenceRepository.findByStatusInOrderByDataHoraAberturaDesc(regulacao);
+
+        return occurrenceRepository
+            .findByStatusInOrderByDataHoraAberturaDesc(regulacao);
     }
 
     /**
@@ -656,7 +659,8 @@ public class OccurrenceService {
             StatusOcorrencia.DESISTENCIA,
             StatusOcorrencia.ATENDIMENTO_REALIZADO,
             StatusOcorrencia.MR_ORIENTOU,
-            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO
+            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO,
+            StatusOcorrencia.AGUARDANDO_FINALIZACAO
         );
         boolean jaEmpenhada = occurrenceRepository.findAll().stream()
             .filter(o -> !encerradas.contains(o.getStatus()))
@@ -906,6 +910,108 @@ public class OccurrenceService {
         }
 
         return salva;
+    }
+
+    /**
+     * Libera a ambulância após a confirmação do Rádio Operador.
+     * A ocorrência permanece aguardando finalização pelo Médico Regulador.
+     *
+     * @param id ID da ocorrência.
+     * @return Ocorrência atualizada.
+     */
+    public Occurrence liberarAmbulanciaPeloRo(String id) {
+        Occurrence occurrence = buscarPorId(id);
+
+        if (occurrence.getStatus() != StatusOcorrencia.EM_ATENDIMENTO) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A ocorrência não está em atendimento"
+            );
+        }
+
+        Ambulance ambulance = ambulanceRepository.findAll().stream()
+            .filter(a -> occurrence.getId().equals(a.getOccurrenceId()))
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Nenhuma ambulância vinculada à ocorrência"
+            ));
+
+        if (ambulance.getStatus() != AmbulanceStatus.awaitingRadioOperator) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A ambulância ainda não está aguardando liberação do RO"
+            );
+        }
+
+        // A ocorrência permanece ativa, mas não depende mais da ambulância.
+        occurrence.setStatus(StatusOcorrencia.AGUARDANDO_FINALIZACAO);
+        occurrence.setOccurrenceType("ONGOING");
+
+        // A ambulância inicia o reabastecimento sem vínculo operacional.
+        ambulance.setStatus(AmbulanceStatus.replenishingMaterials);
+        ambulance.setOccurrenceId(null);
+
+        Occurrence salva = occurrenceRepository.save(occurrence);
+        ambulanceRepository.save(ambulance);
+
+        try {
+            Map<String, Object> mensagemMr = new LinkedHashMap<>();
+
+            mensagemMr.put("tipo", "AGUARDANDO_FINALIZACAO_MR");
+            mensagemMr.put("ocorrenciaId", salva.getId());
+            mensagemMr.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAguardandoFinalizacaoMr(
+                objectMapper.writeValueAsString(mensagemMr)
+            );
+
+            Map<String, Object> mensagemAmbulancia = new LinkedHashMap<>();
+
+            mensagemAmbulancia.put("tipo", "AMBULANCIA_LIBERADA_RO");
+            mensagemAmbulancia.put("ocorrenciaId", salva.getId());
+            mensagemAmbulancia.put(
+                "statusAmbulancia",
+                AmbulanceStatus.replenishingMaterials.name()
+            );
+
+            ambulanceWebSocketHandler.sendToAmbulance(
+                ambulance.getPlaca(),
+                objectMapper.writeValueAsString(mensagemAmbulancia)
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS] Erro ao notificar liberação da ambulância: "
+                    + e.getMessage()
+            );
+        }
+
+        return salva;
+    }
+
+    /**
+     * Finaliza uma ocorrência após a liberação da ambulância.
+     * Não modifica o status ou vínculo de nenhuma ambulância.
+     *
+     * @param id ID da ocorrência.
+     * @return Ocorrência finalizada.
+     */
+    public Occurrence finalizarAtendimentoPeloMr(String id) {
+        Occurrence occurrence = buscarPorId(id);
+
+        if (occurrence.getStatus() != StatusOcorrencia.AGUARDANDO_FINALIZACAO) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A ocorrência não está aguardando finalização"
+            );
+        }
+
+        occurrence.setStatus(StatusOcorrencia.ATENDIMENTO_REALIZADO);
+        occurrence.setOccurrenceType("COMPLETED");
+        occurrence.setDataHoraFechamento(LocalDateTime.now());
+
+        return occurrenceRepository.save(occurrence);
     }
 
     /**

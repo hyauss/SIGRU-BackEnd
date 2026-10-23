@@ -395,9 +395,19 @@ public class OccurrenceService {
             );
         }
 
-        List<String> idsSelecionados = dto.pacientesParaTransporte() != null
+        List<String> idsSelecionados = new ArrayList<>(
+            dto.pacientesParaTransporte() != null
                 ? dto.pacientesParaTransporte()
-                : List.of();
+                : List.of()
+        );
+
+        if (transporteImediato && vitimas.size() == 1) {
+            Object idUnicaVitima = vitimas.get(0).get("id");
+
+            if (idUnicaVitima != null) {
+                idsSelecionados = List.of(idUnicaVitima.toString());
+            }
+        }
 
         if (transporteImediato && idsSelecionados.isEmpty()) {
             throw new ResponseStatusException(

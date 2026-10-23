@@ -55,7 +55,7 @@ public class AmbulanceWebSocketHandler extends TextWebSocketHandler {
                 (String) session.getAttributes().get("placa");
 
         if (placa != null) {
-            sessions.remove(placa);
+            sessions.remove(placa, session);
         }
 
         System.out.println(
@@ -85,16 +85,35 @@ public class AmbulanceWebSocketHandler extends TextWebSocketHandler {
 
         WebSocketSession session = sessions.get(placa);
 
-        if (session != null && session.isOpen()) {
-            try {
-                session.sendMessage(new TextMessage(message));
-            } catch (Exception e) {
-                System.out.println(
-                        "[WS] Erro ao enviar para placa " + placa
-                                + ": " + e.getMessage());
-            }
+        if (session == null) {
+                System.err.println(
+                        "[WS ERRO] Nenhuma sessão encontrada para a ambulância " + placa
+                );
+                return;
         }
-    }
+
+        if (!session.isOpen()) {
+                System.err.println(
+                        "[WS ERRO] Sessão WebSocket fechada para a ambulância " + placa
+                );
+                return;
+        }
+
+        try {
+                session.sendMessage(new TextMessage(message));
+
+                System.out.println(
+                        "[WS SUCESSO] Mensagem enviada para a ambulância " + placa
+                );
+
+        } catch (Exception e) {
+                System.err.println(
+                        "[WS ERRO] Falha ao enviar mensagem para " + placa
+                                + ": " + e.getMessage()
+                );
+                e.printStackTrace();
+        }
+        }
 
     // ========================================
     // VERIFICAR SE UMA AMBULÂNCIA ESTÁ CONECTADA

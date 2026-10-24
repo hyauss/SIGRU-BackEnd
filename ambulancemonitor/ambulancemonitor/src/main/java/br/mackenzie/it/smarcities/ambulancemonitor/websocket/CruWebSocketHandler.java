@@ -254,6 +254,50 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /**
+     * Notifica TARM e Rádio Operadores quando o Médico
+     * Regulador finaliza uma emergência.
+     *
+     * @param mensagem JSON com os dados da ocorrência finalizada.
+     */
+    public void notificarEmergenciaFinalizada(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("assistantTechnician".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Notifica os Técnicos Auxiliares de Regulação Médica (TARM)
+     * quando o status de uma ocorrência ativa é atualizado.
+     *
+     * @param mensagem JSON com os dados da ocorrência.
+     */
+    public void notificarAtualizacaoEmergenciasTarm(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("assistantTechnician".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
     private void enviarMensagem(
             WebSocketSession session,
             String mensagem) {

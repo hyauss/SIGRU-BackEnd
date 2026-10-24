@@ -209,6 +209,44 @@ public class OccurrenceService {
 
         idsReservados.remove(id, usuarioId);
 
+        // Atualiza as listas do MR e do RO quando uma cobrança é registrada.
+        if (tipo.contains("COBRANÇA") || tipo.contains("COBRANCA")) {
+            try {
+                String ocorrenciaOriginalId = salva.getOcorrenciaAssociadaId();
+
+                // Notifica o Médico Regulador.
+                Map<String, Object> mensagemMr = new LinkedHashMap<>();
+                mensagemMr.put("tipo", "ATUALIZAR_EMERGENCIAS_MR");
+                mensagemMr.put("ocorrenciaId", ocorrenciaOriginalId);
+                mensagemMr.put("hasCobranca", true);
+
+                cruWebSocketHandler.notificarAtualizacaoEmergenciasMr(
+                    objectMapper.writeValueAsString(mensagemMr)
+                );
+
+                // Notifica o Rádio Operador.
+                Map<String, Object> mensagemRo = new LinkedHashMap<>();
+                mensagemRo.put("tipo", "ATUALIZAR_PAINEL_RO");
+                mensagemRo.put("ocorrenciaId", ocorrenciaOriginalId);
+                mensagemRo.put("hasCobranca", true);
+
+                cruWebSocketHandler.notificarAtualizacaoPainelRo(
+                    objectMapper.writeValueAsString(mensagemRo)
+                );
+
+                System.out.println(
+                    "[WS CRU] Cobrança registrada. Atualização enviada ao MR e RO: "
+                        + ocorrenciaOriginalId
+                );
+
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao notificar cobrança ao MR e RO: "
+                        + e.getMessage()
+                );
+            }
+        }
+
         if (tipo.contains("DESISTÊNCIA") || tipo.contains("DESISTENCIA")) {
             Occurrence original = buscarPorId(salva.getOcorrenciaAssociadaId());
             notificarDesistencia(original, salva.getMotivoDesistencia());
@@ -398,6 +436,30 @@ public class OccurrenceService {
                         + e.getMessage()
                 );
             }
+        }
+
+        // Atualiza a lista de emergências ativas do TARM após a regulação médica.
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_TARM");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAtualizacaoEmergenciasTarm(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Regulação médica concluída. Atualização enviada ao TARM: "
+                    + salva.getId()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao atualizar TARM após regulação: "
+                    + e.getMessage()
+            );
         }
 
         return salva;
@@ -833,6 +895,54 @@ public class OccurrenceService {
             System.err.println("[WS] Erro ao enviar notificação de despacho para ambulância " + placaAmbulancia + ": " + e.getMessage());
         }
 
+        // Atualiza a lista de emergências ativas do TARM após o empenho.
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_TARM");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAtualizacaoEmergenciasTarm(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Ambulância empenhada. Atualização enviada ao TARM: "
+                    + salva.getId()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao atualizar TARM após empenho: "
+                    + e.getMessage()
+            );
+        }
+
+        // Atualiza a lista de emergências do MR após o empenho da ambulância.
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_MR");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAtualizacaoEmergenciasMr(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Ambulância empenhada. Atualização enviada ao MR: "
+                    + salva.getId()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao atualizar MR após empenho: "
+                    + e.getMessage()
+            );
+        }
+
         return salva;
     }
 
@@ -1089,6 +1199,30 @@ public class OccurrenceService {
         Occurrence salva = occurrenceRepository.save(occurrence);
         ambulanceRepository.save(ambulance);
 
+        // Atualiza a lista do TARM após a liberação pelo RO.
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_TARM");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAtualizacaoEmergenciasTarm(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Ambulância liberada. Atualização enviada ao TARM: "
+                    + salva.getId()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao atualizar TARM após liberação: "
+                    + e.getMessage()
+            );
+        }
+
         try {
             Map<String, Object> mensagemMr = new LinkedHashMap<>();
 
@@ -1128,6 +1262,8 @@ public class OccurrenceService {
      * Finaliza uma ocorrência após a liberação da ambulância.
      * Não modifica o status ou vínculo de nenhuma ambulância.
      *
+     * Notifica TARM e RO para atualizarem suas listas em tempo real.
+     *
      * @param id ID da ocorrência.
      * @return Ocorrência finalizada.
      */
@@ -1145,7 +1281,33 @@ public class OccurrenceService {
         occurrence.setOccurrenceType("COMPLETED");
         occurrence.setDataHoraFechamento(LocalDateTime.now());
 
-        return occurrenceRepository.save(occurrence);
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "EMERGENCIA_FINALIZADA");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("numeroEmergencia", salva.getNumeroEmergencia());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarEmergenciaFinalizada(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Emergência finalizada. Atualização enviada ao TARM e RO: "
+                    + salva.getId()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao notificar finalização da emergência: "
+                    + e.getMessage()
+            );
+        }
+
+        return salva;
     }
 
     /**
@@ -1252,7 +1414,35 @@ public class OccurrenceService {
         occurrence.setCancelamento(cancelamento);
         occurrence.setDataHoraFechamento(LocalDateTime.now());
 
-        return occurrenceRepository.save(occurrence);
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        // Atualiza a lista de emergências ativas do TARM
+        // após o cancelamento realizado pelo MR.
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_TARM");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAtualizacaoEmergenciasTarm(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            System.out.println(
+                "[WS CRU] Emergência cancelada pelo MR. Atualização enviada ao TARM: "
+                    + salva.getId()
+                    + " | Status: " + salva.getStatus().name()
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao atualizar TARM após cancelamento pelo MR: "
+                    + e.getMessage()
+            );
+        }
+
+        return salva;
     }
 
     /**

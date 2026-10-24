@@ -322,4 +322,29 @@ public class OccurrenceController {
             occurrenceService.finalizarAtendimentoPeloMr(id)
         );
     }
+
+    /**
+     * Registra o abandono de cena pela vítima durante o atendimento.
+     *
+     * Encerra a ocorrência, disponibiliza a ambulância
+     * e notifica TARM, Médico Regulador e Rádio Operador.
+     *
+     * @param id ID da ocorrência.
+     * @param request Requisição autenticada.
+     * @return Ocorrência atualizada.
+     */
+    @PatchMapping("/{id}/abandonar-cena")
+    public ResponseEntity<Occurrence> abandonarCena(
+            @PathVariable String id,
+            @RequestBody Map<String, String> body) {
+
+        String descricao = body.get("descricao");
+
+        Occurrence occurrence = occurrenceService.abandonarCena(
+            id,
+            descricao
+        );
+
+        return ResponseEntity.ok(occurrence);
+    }
 }

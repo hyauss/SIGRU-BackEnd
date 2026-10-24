@@ -231,7 +231,7 @@ public class OccurrenceService {
      * Lista todas as ocorrências ativas (não encerradas).
      */
     public List<Occurrence> listarAtivas() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO, StatusOcorrencia.ABANDONO_CENA);
         return occurrenceRepository.findByStatusNotInOrderByDataHoraAberturaDesc(encerradas);
     }
 
@@ -239,7 +239,7 @@ public class OccurrenceService {
      * Lista histórico de ocorrências encerradas (Finalizadas ou Canceladas).
      */
     public List<Occurrence> listarHistorico() {
-        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO);
+        List<StatusOcorrencia> encerradas = List.of(StatusOcorrencia.FINALIZADA, StatusOcorrencia.CANCELADA, StatusOcorrencia.DESISTENCIA, StatusOcorrencia.ATENDIMENTO_REALIZADO, StatusOcorrencia.MR_ORIENTOU, StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO, StatusOcorrencia.ABANDONO_CENA);
         return occurrenceRepository.findByStatusInOrderByDataHoraFechamentoDesc(encerradas);
     }
 
@@ -560,6 +560,80 @@ public class OccurrenceService {
     }
 
     /**
+     * Registra o abandono de cena pela vítima.
+     *
+     * Encerra a ocorrência, disponibiliza a ambulância,
+     * remove o vínculo operacional e notifica TARM, MR e RO.
+     *
+     * @param id ID da ocorrência.
+     * @return Ocorrência encerrada.
+     */
+    public Occurrence abandonarCena(String id, String descricao) {
+        Occurrence occurrence = buscarPorId(id);
+
+        if (occurrence.getStatus() != StatusOcorrencia.EM_ATENDIMENTO) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "A ocorrência não está em atendimento"
+            );
+        }
+
+        Ambulance ambulance = ambulanceRepository.findAll().stream()
+            .filter(a -> occurrence.getId().equals(a.getOccurrenceId()))
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Nenhuma ambulância vinculada à ocorrência"
+            ));
+
+        LocalDateTime agora = LocalDateTime.now();
+
+        // Encerra a ocorrência por abandono de cena da vítima.
+        occurrence.setStatus(StatusOcorrencia.ABANDONO_CENA);
+        occurrence.setOccurrenceType("COMPLETED");
+        occurrence.setDataHoraAbandonoCena(agora);
+        occurrence.setDataHoraFechamento(agora);
+
+        occurrence.setMotivoAbandonoCena(descricao.trim());
+
+        // Libera a ambulância para novos atendimentos.
+        ambulance.setOccurrenceId(null);
+        ambulance.setStatus(AmbulanceStatus.available);
+
+        Occurrence salva = occurrenceRepository.save(occurrence);
+        ambulanceRepository.save(ambulance);
+
+        try {
+            Map<String, Object> mensagem = new LinkedHashMap<>();
+
+            mensagem.put("tipo", "ABANDONO_CENA");
+            mensagem.put("ocorrenciaId", salva.getId());
+            mensagem.put("numeroEmergencia", salva.getNumeroEmergencia());
+            mensagem.put("dataHora", agora.toString());
+            mensagem.put("motivoAbandono", salva.getMotivoAbandonoCena());
+            mensagem.put("placaAmbulancia", ambulance.getPlaca());
+            mensagem.put("status", salva.getStatus().name());
+
+            cruWebSocketHandler.notificarAbandonoCena(
+                objectMapper.writeValueAsString(mensagem)
+            );
+
+            // Atualiza também o painel de ambulâncias do RO.
+            cruWebSocketHandler.notificarAtualizacaoPainelRo(
+                "{\"tipo\":\"ATUALIZAR_PAINEL_RO\"}"
+            );
+
+        } catch (Exception e) {
+            System.err.println(
+                "[WS CRU] Erro ao notificar abandono de cena: "
+                    + e.getMessage()
+            );
+        }
+
+        return salva;
+    }
+
+    /**
      * Lista as emergências de cobrança associadas a uma ocorrência original.
      *
      * @param id ID da ocorrência original.
@@ -670,7 +744,8 @@ public class OccurrenceService {
             StatusOcorrencia.ATENDIMENTO_REALIZADO,
             StatusOcorrencia.MR_ORIENTOU,
             StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO,
-            StatusOcorrencia.AGUARDANDO_FINALIZACAO
+            StatusOcorrencia.AGUARDANDO_FINALIZACAO,
+            StatusOcorrencia.ABANDONO_CENA
         );
         boolean jaEmpenhada = occurrenceRepository.findAll().stream()
             .filter(o -> !encerradas.contains(o.getStatus()))
@@ -1051,7 +1126,8 @@ public class OccurrenceService {
             StatusOcorrencia.DESISTENCIA,
             StatusOcorrencia.ATENDIMENTO_REALIZADO,
             StatusOcorrencia.MR_ORIENTOU,
-            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO
+            StatusOcorrencia.ATENDIDO_POR_OUTRO_ORGAO,
+            StatusOcorrencia.ABANDONO_CENA
         );
         if (encerradas.contains(occurrence.getStatus())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância disponível, nenhuma ocorrência em andamento");

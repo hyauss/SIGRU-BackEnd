@@ -23,12 +23,18 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         String usuarioId =
                 (String) session.getAttributes().get("usuarioId");
 
+        String tipoUsuario =
+                (String) session.getAttributes().get("tipo");
+
         sessions.computeIfAbsent(
                 usuarioId,
                 id -> ConcurrentHashMap.newKeySet()
         ).add(session);
 
-        System.out.println("[WS CRU] Usuário conectado: " + usuarioId);
+        System.out.println(
+            "[WS CRU] Usuário conectado: " + usuarioId
+            + " | Tipo: " + tipoUsuario
+        );
     }
 
     @Override
@@ -201,6 +207,30 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         System.out.println(
             "[WS CRU] Sessões RO selecionadas para envio: " + enviados
         );
+    }
+
+    /**
+     * Notifica TARM, Médicos Reguladores e Rádio Operadores
+     * quando a vítima abandona a cena da ocorrência.
+     *
+     * @param mensagem JSON com os dados do abandono.
+     */
+    public void notificarAbandonoCena(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                    (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)
+                        || "assistantTechnician".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
     }
 
     private void enviarMensagem(

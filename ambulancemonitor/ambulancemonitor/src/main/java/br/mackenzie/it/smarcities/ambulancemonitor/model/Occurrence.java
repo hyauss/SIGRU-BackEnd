@@ -16,6 +16,9 @@ public class Occurrence {
     @Id
     private String id;
 
+    private String motivoAbandonoCena;
+    private LocalDateTime dataHoraAbandonoCena;
+
     // Metadados e Ciclo de Vida da Ocorrência
     private LocalDateTime dataHoraAbertura;
     private LocalDateTime dataHoraFechamento;
@@ -397,5 +400,21 @@ public class Occurrence {
 
     public void setRiscoRelatado(RiscoRelatado riscoRelatado) {
         this.riscoRelatado = riscoRelatado;
+    }
+
+    public String getMotivoAbandonoCena() {
+        return motivoAbandonoCena;
+    }
+
+    public void setMotivoAbandonoCena(String motivoAbandonoCena) {
+        this.motivoAbandonoCena = motivoAbandonoCena;
+    }
+
+    public LocalDateTime getDataHoraAbandonoCena() {
+        return dataHoraAbandonoCena;
+    }
+
+    public void setDataHoraAbandonoCena(LocalDateTime dataHoraAbandonoCena) {
+        this.dataHoraAbandonoCena = dataHoraAbandonoCena;
     }
 }

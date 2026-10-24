@@ -214,6 +214,30 @@ public class OccurrenceService {
             notificarDesistencia(original, salva.getMotivoDesistencia());
         }
 
+        // Atualiza a tabela do MR quando uma nova emergência
+        // é criada e encaminhada para regulação médica.
+        if (salva.getStatus() == StatusOcorrencia.EM_REGULACAO) {
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+                mensagem.put("tipo", "ATUALIZAR_EMERGENCIAS_MR");
+                mensagem.put("ocorrenciaId", salva.getId());
+
+                cruWebSocketHandler.notificarAtualizacaoEmergenciasMr(
+                    objectMapper.writeValueAsString(mensagem)
+                );
+
+                System.out.println(
+                    "[WS CRU] Nova emergência enviada para atualização do MR: "
+                        + salva.getId()
+                );
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao notificar nova emergência ao MR: "
+                        + e.getMessage()
+                );
+            }
+        }
+
         return salva;
     }
 
@@ -351,7 +375,32 @@ public class OccurrenceService {
             occurrence.setStatus(StatusOcorrencia.FINALIZADA);
         }
 
-        return occurrenceRepository.save(occurrence);
+        Occurrence salva = occurrenceRepository.save(occurrence);
+
+        // Quando o MR solicita ambulância, atualiza o painel do RO.
+        if (salva.getStatus() == StatusOcorrencia.AGUARDANDO_DESPACHO) {
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+                mensagem.put("tipo", "ATUALIZAR_PAINEL_RO");
+                mensagem.put("ocorrenciaId", salva.getId());
+
+                cruWebSocketHandler.notificarAtualizacaoPainelRo(
+                    objectMapper.writeValueAsString(mensagem)
+                );
+
+                System.out.println(
+                    "[WS CRU] Emergência regulada enviada ao painel RO: "
+                        + salva.getId()
+                );
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao atualizar painel RO: "
+                        + e.getMessage()
+                );
+            }
+        }
+
+        return salva;
     }
 
     public Occurrence atualizarConduta(String id, OccurrenceDTO dto) {

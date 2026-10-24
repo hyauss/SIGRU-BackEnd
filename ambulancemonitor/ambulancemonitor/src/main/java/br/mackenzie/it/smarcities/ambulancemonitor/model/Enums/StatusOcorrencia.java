@@ -16,4 +16,5 @@ public enum StatusOcorrencia {
     RISCO_RELATADO,
     ATENDIDO_POR_OUTRO_ORGAO,
     AGUARDANDO_FINALIZACAO,
+    ABANDONO_CENA,
 }

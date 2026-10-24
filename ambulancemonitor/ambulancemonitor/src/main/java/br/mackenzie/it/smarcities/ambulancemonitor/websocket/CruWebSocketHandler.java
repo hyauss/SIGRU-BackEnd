@@ -23,12 +23,18 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         String usuarioId =
                 (String) session.getAttributes().get("usuarioId");
 
+        String tipoUsuario =
+                (String) session.getAttributes().get("tipo");
+
         sessions.computeIfAbsent(
                 usuarioId,
                 id -> ConcurrentHashMap.newKeySet()
         ).add(session);
 
-        System.out.println("[WS CRU] Usuário conectado: " + usuarioId);
+        System.out.println(
+            "[WS CRU] Usuário conectado: " + usuarioId
+            + " | Tipo: " + tipoUsuario
+        );
     }
 
     @Override
@@ -158,6 +164,134 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
                         (String) session.getAttributes().get("tipo");
 
                 if ("medicalRegulator".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Notifica os Rádio-Operadores para atualizarem
+     * os dados do painel principal.
+     *
+     * @param mensagem JSON contendo o evento de atualização.
+     */
+    public void notificarAtualizacaoPainelRo(String mensagem) {
+
+        System.out.println(
+            "[WS CRU] Iniciando envio. Usuários conectados: "
+            + sessions.size()
+        );
+
+        int enviados = 0;
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                    (String) session.getAttributes().get("tipo");
+
+                System.out.println(
+                    "[WS CRU] Sessão: " + session.getId()
+                    + " | Tipo: " + tipoUsuario
+                    + " | Aberta: " + session.isOpen()
+                );
+
+                if ("radioOperator".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                    enviados++;
+                }
+            }
+        }
+
+        System.out.println(
+            "[WS CRU] Sessões RO selecionadas para envio: " + enviados
+        );
+    }
+
+    /**
+     * Notifica TARM, Médicos Reguladores e Rádio Operadores
+     * quando a vítima abandona a cena da ocorrência.
+     *
+     * @param mensagem JSON com os dados do abandono.
+     */
+    public void notificarAbandonoCena(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                    (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)
+                        || "assistantTechnician".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Notifica os Médicos Reguladores para atualizarem
+     * a lista de emergências após a criação de uma ocorrência.
+     *
+     * @param mensagem JSON contendo o evento de atualização.
+     */
+    public void notificarAtualizacaoEmergenciasMr(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("medicalRegulator".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Notifica TARM e Rádio Operadores quando o Médico
+     * Regulador finaliza uma emergência.
+     *
+     * @param mensagem JSON com os dados da ocorrência finalizada.
+     */
+    public void notificarEmergenciaFinalizada(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("assistantTechnician".equals(tipoUsuario)
+                        || "radioOperator".equals(tipoUsuario)) {
+
+                    enviarMensagem(session, mensagem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Notifica os Técnicos Auxiliares de Regulação Médica (TARM)
+     * quando o status de uma ocorrência ativa é atualizado.
+     *
+     * @param mensagem JSON com os dados da ocorrência.
+     */
+    public void notificarAtualizacaoEmergenciasTarm(String mensagem) {
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                        (String) session.getAttributes().get("tipo");
+
+                if ("assistantTechnician".equals(tipoUsuario)) {
                     enviarMensagem(session, mensagem);
                 }
             }

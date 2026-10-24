@@ -53,7 +53,7 @@ public class CruHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
-        if (!tipo.equals("medicalRegulator") && !tipo.equals("radioOperator")) {
+        if (!tipo.equals("medicalRegulator") && !tipo.equals("radioOperator") && !tipo.equals("assistantTechnician")) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }

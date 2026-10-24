@@ -25,7 +25,6 @@ import br.mackenzie.it.smarcities.ambulancemonitor.repository.OccurrenceReposito
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.SocorristaRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.repository.VictimRepository;
 import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
-import br.mackenzie.it.smarcities.ambulancemonitor.websocket.CruWebSocketHandler;
 
 @Service
 public class AmbulanceService {
@@ -147,11 +146,18 @@ public class AmbulanceService {
 
     public Ambulance patch(String placa, AmbulanceUpdateDTO dto) {
         Ambulance ambulance = ambulanceRepository.findByplaca(placa);
+
         if (ambulance == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ambulância não encontrada");
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Ambulância não encontrada"
+            );
         }
 
+        AmbulanceStatus statusAnterior = ambulance.getStatus();
+
         String occurrenceId = ambulance.getOccurrenceId();
+
         if (dto.occurrenceId() != null && !dto.occurrenceId().isBlank()) {
             occurrenceId = dto.occurrenceId();
             ambulance.setOccurrenceId(occurrenceId);
@@ -161,9 +167,12 @@ public class AmbulanceService {
             AmbulanceStatus novoStatus = dto.status();
             ambulance.setStatus(novoStatus);
 
-            // Sincroniza o status da ocorrência vinculada, se houver
+            // Sincroniza o status da ocorrência vinculada, se houver.
             if (occurrenceId != null && !occurrenceId.isBlank()) {
-                Occurrence occurrence = occurrenceRepository.findById(occurrenceId).orElse(null);
+                Occurrence occurrence = occurrenceRepository
+                    .findById(occurrenceId)
+                    .orElse(null);
+
                 if (occurrence != null) {
                     sincronizarStatusOcorrencia(occurrence, novoStatus);
                     occurrenceRepository.save(occurrence);
@@ -173,12 +182,15 @@ public class AmbulanceService {
             if (novoStatus == AmbulanceStatus.available) {
                 ambulance.setOccurrenceId(null);
             }
-        } else if (dto.occurrenceId() != null && dto.occurrenceId().isBlank()) {
+
+        } else if (dto.occurrenceId() != null
+                && dto.occurrenceId().isBlank()) {
             ambulance.setOccurrenceId(null);
         }
 
         Ambulance salva = ambulanceRepository.save(ambulance);
 
+        // Notificação existente: ambulância aguardando liberação do RO.
         if (dto.status() == AmbulanceStatus.awaitingRadioOperator
                 && occurrenceId != null
                 && !occurrenceId.isBlank()) {
@@ -198,6 +210,29 @@ public class AmbulanceService {
             } catch (Exception e) {
                 System.err.println(
                     "[WS CRU] Erro ao notificar RO: " + e.getMessage()
+                );
+            }
+        }
+
+        // Atualização automática do painel do RO.
+        if (dto.status() != null && statusAnterior != salva.getStatus()) {
+
+            try {
+                Map<String, Object> mensagem = new LinkedHashMap<>();
+                mensagem.put("tipo", "ATUALIZAR_PAINEL_RO");
+
+                cruWebSocketHandler.notificarAtualizacaoPainelRo(
+                    new ObjectMapper().writeValueAsString(mensagem)
+                );
+
+                System.out.println(
+                    "[WS CRU] Atualização do painel RO solicitada."
+                );
+
+            } catch (Exception e) {
+                System.err.println(
+                    "[WS CRU] Erro ao solicitar atualização do painel RO: "
+                        + e.getMessage()
                 );
             }
         }

@@ -164,6 +164,45 @@ public class CruWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /**
+     * Notifica os Rádio-Operadores para atualizarem
+     * os dados do painel principal.
+     *
+     * @param mensagem JSON contendo o evento de atualização.
+     */
+    public void notificarAtualizacaoPainelRo(String mensagem) {
+
+        System.out.println(
+            "[WS CRU] Iniciando envio. Usuários conectados: "
+            + sessions.size()
+        );
+
+        int enviados = 0;
+
+        for (Set<WebSocketSession> conexoes : sessions.values()) {
+            for (WebSocketSession session : conexoes) {
+
+                String tipoUsuario =
+                    (String) session.getAttributes().get("tipo");
+
+                System.out.println(
+                    "[WS CRU] Sessão: " + session.getId()
+                    + " | Tipo: " + tipoUsuario
+                    + " | Aberta: " + session.isOpen()
+                );
+
+                if ("radioOperator".equals(tipoUsuario)) {
+                    enviarMensagem(session, mensagem);
+                    enviados++;
+                }
+            }
+        }
+
+        System.out.println(
+            "[WS CRU] Sessões RO selecionadas para envio: " + enviados
+        );
+    }
+
     private void enviarMensagem(
             WebSocketSession session,
             String mensagem) {

@@ -165,6 +165,17 @@ public class AmbulanceService {
 
         if (dto.status() != null) {
             AmbulanceStatus novoStatus = dto.status();
+
+            // Não permite indisponibilizar uma ambulância em atendimento.
+            if (novoStatus == AmbulanceStatus.notAvailable
+                    && statusAnterior != AmbulanceStatus.available
+                    && statusAnterior != AmbulanceStatus.notAvailable) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Não é possível indisponibilizar uma ambulância em atendimento."
+                );
+            }
+            
             ambulance.setStatus(novoStatus);
 
             // Sincroniza o status da ocorrência vinculada, se houver.

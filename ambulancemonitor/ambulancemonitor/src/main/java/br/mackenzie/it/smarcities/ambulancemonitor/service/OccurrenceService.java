@@ -100,6 +100,11 @@ public class OccurrenceService {
         }
 
         occurrence.setId(id);
+        TriagemTarm triagem = dto.getTriagemTarm();
+        if (triagem != null) {
+            triagem.setTarmId(usuarioId);
+        }
+        occurrence.setTriagemTarm(triagem);
         occurrence.setDataHoraAbertura(LocalDateTime.now());
         occurrence.setOccurrenceType("NEW");
         occurrence.setTipoLigacao(dto.getTipoLigacao());

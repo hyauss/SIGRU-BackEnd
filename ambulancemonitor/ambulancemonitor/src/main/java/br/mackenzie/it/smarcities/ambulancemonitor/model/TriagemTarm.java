@@ -7,6 +7,7 @@ public class TriagemTarm {
 
     private String apelido;
     private String descricaoOcorrencia;
+    private String tarmId;
 
     // 3S Detectado
     private boolean forteValenciaSocial;
@@ -175,5 +176,13 @@ public class TriagemTarm {
 
     public void setRespostasEspecificas(Map<String, Object> respostasEspecificas) {
         this.respostasEspecificas = respostasEspecificas;
+    }
+
+    public String getTarmId() {
+        return tarmId;
+    }
+
+    public void setTarmId(String tarmId) {
+        this.tarmId = tarmId;
     }
 }

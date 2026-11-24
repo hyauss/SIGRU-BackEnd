@@ -1,5 +1,8 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.config;
 
+import java.util.Arrays;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
@@ -20,21 +23,28 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final CruWebSocketHandler cruHandler;
     private final TokenService tokenService;
     private final AmbulanceRepository ambulanceRepository;
+    private final String corsAllowedOrigins;
 
     public WebSocketConfig(
             AmbulanceWebSocketHandler handler,
             CruWebSocketHandler cruHandler,
             TokenService tokenService,
-            AmbulanceRepository ambulanceRepository) {
+            AmbulanceRepository ambulanceRepository,
+            @Value("${cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}") String corsAllowedOrigins) {
 
         this.handler = handler;
         this.cruHandler = cruHandler;
         this.tokenService = tokenService;
         this.ambulanceRepository = ambulanceRepository;
+        this.corsAllowedOrigins = corsAllowedOrigins;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        String[] allowedOriginPatterns = Arrays.stream(corsAllowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
 
         // WebSocket das ambulâncias (existente)
         registry
@@ -43,12 +53,12 @@ public class WebSocketConfig implements WebSocketConfigurer {
                         new AmbulanceHandshakeInterceptor(
                                 tokenService,
                                 ambulanceRepository))
-                .setAllowedOrigins("*");
+                .setAllowedOriginPatterns(allowedOriginPatterns);
 
         // WebSocket da CRU (Médico Regulador e Rádio Operador)
         registry
                 .addHandler(cruHandler, "/ws/cru")
                 .addInterceptors(new CruHandshakeInterceptor(tokenService))
-                .setAllowedOrigins("*");
+                .setAllowedOriginPatterns(allowedOriginPatterns);
     }
 }

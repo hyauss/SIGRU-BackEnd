@@ -1,7 +1,9 @@
 package br.mackenzie.it.smarcities.ambulancemonitor.config;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -32,9 +34,13 @@ import br.mackenzie.it.smarcities.ambulancemonitor.service.UsuarioCRUDetailsServ
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final String corsAllowedOrigins;
 
-    public SecurityConfig(JwtFilter jwtFilter) {
+    public SecurityConfig(
+            JwtFilter jwtFilter,
+            @Value("${cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}") String corsAllowedOrigins) {
         this.jwtFilter = jwtFilter;
+        this.corsAllowedOrigins = corsAllowedOrigins;
     }
 
     @Bean
@@ -44,7 +50,7 @@ public class SecurityConfig {
                 // JWT não usa CSRF
                 .csrf(csrf -> csrf.disable())
 
-                // DEBUGLOCAL
+                // CORS configurado via propriedade cors.allowed-origins
                 .cors(Customizer.withDefaults())
 
                 // Stateless = sem sessão
@@ -54,18 +60,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/login").permitAll()
                         .requestMatchers("/auth/loginCRU").permitAll()
-                        // DEBUGSENHAS
-                        .requestMatchers("/auth/hash").permitAll()
-                        // DEBUGLOCAL
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // DEBUG WEBSOCKET
-                        .requestMatchers("ambulance/teste/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
-                        .requestMatchers("/error").permitAll() 
+                        .requestMatchers("/error").permitAll()
 
                         .anyRequest().authenticated()
-
-                        // .requestMatchers("/ws/**").permitAll()
                 )
 
                 // Filtro JWT antes do filtro padrão de login
@@ -97,15 +96,16 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // DEBUG LOCAL
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOriginPatterns(List.of(
-                "http://localhost:*",
-                "http://127.0.0.1:*"));
+        List<String> origins = Arrays.stream(corsAllowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        configuration.setAllowedOriginPatterns(origins);
 
         configuration.setAllowedMethods(List.of(
                 "GET",

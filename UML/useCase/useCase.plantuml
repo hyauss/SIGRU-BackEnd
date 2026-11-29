@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+actor Backend as be
+actor FrontEndAppAmbulancia as frontApp
+actor FrontEndWeb as frontWeb
+actor FrontEndAppVitima as frontVitimaApp
+
+rectangle  {
+  usecase "ReceberDadosAmbulancias" as UC1
+  usecase "CalcularDistancias" as UC2
+  usecase "MostrarDadosAmbulancias" as UC3
+  usecase "GerenciarAmbulancias" as UC4
+  usecase "GerenciarEmergencias" as UC5
+  usecase "GerenciarVitimias" as UC6
+}
+
+rectangle {
+    usecase "ReceberChamado" as UC7
+}
+
+rectangle {
+    usecase "ReceberDadosTARM" as UC8
+    usecase "ReceberDadosMédico" as UC9
+    usecase "ReceberDadosOperador" as UC10
+    usecase "FazerChamado" as UC11
+}
+
+rectangle {
+    usecase "AutoPreencherDados" as UC12
+    usecase "EstabelecerLigacao" as UC13
+    usecase "ReceberAtualizações do chamado" as UC14
+}
+
+be --> UC1
+be --> UC2
+be --> UC3
+be --> UC4
+be --> UC5
+be --> UC6
+
+frontApp --> UC7
+
+frontWeb --> UC8
+frontWeb --> UC9
+frontWeb --> UC10
+frontWeb --> UC11
+
+frontVitimaApp --> UC12
+frontVitimaApp --> UC13
+frontVitimaApp --> UC14
+
+@enduml
